@@ -12,6 +12,37 @@ test_fail_keyword_as_identifier_column_alias:
 test_fail_keyword_as_identifier_table_alias:
   fail_str: SELECT x FROM tbl AS parameter
 
+test_fail_redshift_cte_declaration:
+  fail_str: |
+    WITH sum AS (SELECT 1 AS amount)
+    SELECT sum.amount FROM sum
+  line_numbers: [1]
+  configs:
+    core:
+      dialect: redshift
+
+test_fail_quoted_table_cte_but_not_scalar_alias:
+  fail_str: |
+    WITH (SELECT 1) AS "select",
+         "from" AS (SELECT 2)
+    SELECT * FROM "from"
+  line_numbers: [2]
+  configs:
+    core:
+      dialect: clickhouse
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+
+test_pass_table_cte_under_column_aliases:
+  pass_str: WITH sum AS (SELECT 1) SELECT * FROM sum
+  configs:
+    core:
+      dialect: redshift
+    rules:
+      references.keywords:
+        unquoted_identifiers_policy: column_aliases
+
 test_pass_valid_identifier_not_alias:
   # should pass on default config as not alias
   pass_str: SELECT parameter
