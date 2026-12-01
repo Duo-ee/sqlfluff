@@ -33,6 +33,7 @@ from sqlfluff.cli.commands import (
 )
 from sqlfluff.core import FluffConfig, Linter
 from sqlfluff.core.config import clear_config_caches, progress_bar_configuration
+from sqlfluff.core.errors import SQLFluffSkipFile
 from sqlfluff.core.helpers.file import get_encoding
 from sqlfluff.utils.testing.cli import invoke_assert_code
 
@@ -3670,6 +3671,72 @@ def test__cli__command_fix_large_file_skip_fail(tmpdir):
         ret_code=1,
         args=[fix, ["--config", config_path, sql_path]],
     )
+
+
+@pytest.mark.parametrize("command", [lint, fix], ids=["lint", "fix"])
+@pytest.mark.parametrize("processes", [1, 2])
+@pytest.mark.parametrize("skip_fail", [False, True])
+def test__cli__command_char_limit_skip_fail(tmp_path, command, processes, skip_fail):
+    """Character-limit skips respect the failure policy in either runner."""
+    sql = "SELECT 1 FROM tbl_with_a_long_name;\n"
+    sql_path = tmp_path / "big.sql"
+    sql_path.write_text(sql, encoding="utf8")
+    small_path = tmp_path / "small.sql"
+    small_path.write_text("SELECT 1;\n", encoding="utf8")
+    config_path = tmp_path / "extra.cfg"
+    config_path.write_text(
+        "[sqlfluff]\n"
+        "dialect = ansi\n"
+        "large_file_skip_char_limit = 15\n"
+        f"large_file_skip_fail = {skip_fail}\n",
+        encoding="utf8",
+    )
+
+    result = invoke_assert_code(
+        ret_code=int(skip_fail),
+        args=[
+            command,
+            [
+                "--ignore-local-config",
+                "--config",
+                str(config_path),
+                "--processes",
+                str(processes),
+                "-v",
+                str(sql_path),
+                str(small_path),
+            ],
+        ],
+    )
+    assert "Skipping to avoid parser lock" in result.output
+    assert "small.sql" in result.output
+    assert sql_path.read_text(encoding="utf8") == sql
+
+
+@pytest.mark.parametrize("skip_fail", [False, True])
+def test__cli__command_lint_templater_skip_fail(tmp_path, skip_fail):
+    """The failure policy also covers intentional non-size templater skips."""
+    sql_path = tmp_path / "disabled.sql"
+    sql_path.write_text("SELECT 1;\n", encoding="utf8")
+    config_path = tmp_path / "extra.cfg"
+    config_path.write_text(
+        "[sqlfluff]\ndialect = ansi\ntemplater = raw\n"
+        f"large_file_skip_fail = {skip_fail}\n",
+        encoding="utf8",
+    )
+    # dbt uses this exception for disabled models and macro files too.
+    with patch(
+        "sqlfluff.core.templaters.RawTemplater.process_with_variants",
+        side_effect=SQLFluffSkipFile("Skipped file because it is disabled"),
+    ):
+        result = invoke_assert_code(
+            ret_code=int(skip_fail),
+            args=[
+                lint,
+                ["--ignore-local-config", "--config", str(config_path), str(sql_path)],
+            ],
+        )
+    assert "Skipped file because it is disabled" in result.output
 
 
 def test__cli__command_render_large_file_skip(tmpdir):

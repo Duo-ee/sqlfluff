@@ -1009,9 +1009,15 @@ class Linter:
     # safe to use in parallel operations.
 
     def render_string(
-        self, in_str: str, fname: str, config: FluffConfig, encoding: str
+        self,
+        in_str: str,
+        fname: str,
+        config: FluffConfig,
+        encoding: str,
+        *,
+        raise_on_skip: bool = False,
     ) -> RenderedFile:
-        """Template the file."""
+        """Template the file, optionally propagating skips to a file runner."""
         linter_logger.info("Rendering String [%s] (%s)", self.templater.name, fname)
 
         # Start the templating timer
@@ -1057,7 +1063,9 @@ class Linter:
         except SQLTemplaterError as templater_err:
             # Fatal templating error. Capture it and don't generate a variant.
             templater_violations.append(templater_err)
-        except SQLFluffSkipFile as skip_file_err:  # pragma: no cover
+        except SQLFluffSkipFile as skip_file_err:
+            if raise_on_skip:
+                raise
             linter_logger.warning(str(skip_file_err))
 
         if not templated_variants:
@@ -1084,8 +1092,8 @@ class Linter:
         raw_file, config, encoding = self.load_raw_file_and_config(
             fname, root_config, self._dir_config(fname, root_config)
         )
-        # Render the file
-        return self.render_string(raw_file, fname, config, encoding)
+        # Let the runner count templater skips just like byte-limit skips.
+        return self.render_string(raw_file, fname, config, encoding, raise_on_skip=True)
 
     def parse_string(
         self,

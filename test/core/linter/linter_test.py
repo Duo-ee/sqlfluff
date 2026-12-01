@@ -1526,10 +1526,13 @@ def test_unparsable_fix_output(fix_even_unparsable):
             open(predicted_fix_path, "r")
 
 
-def test__linter__skip_large_bytes__files_skipped_count():
+@pytest.mark.parametrize("limit_type", ["byte", "char"])
+def test__linter__skip_large_files__files_skipped_count(limit_type):
     """Verify that files_skipped is tracked in LintingResult when files are skipped."""
-    # Use a very low byte limit so the file is always skipped.
-    config = FluffConfig(overrides={"large_file_skip_byte_limit": 5, "dialect": "ansi"})
+    # Use a very low limit so the file is always skipped.
+    config = FluffConfig(
+        overrides={f"large_file_skip_{limit_type}_limit": 5, "dialect": "ansi"}
+    )
     lntr = Linter(config)
     result = lntr.lint_paths(
         ("test/fixtures/linter/indentation_errors.sql",),
@@ -1549,9 +1552,12 @@ def test__linter__no_skip__files_skipped_zero():
     assert result.get_violations()
 
 
-def test__parallel_runner__skip_file_tracked_in_runner():
+@pytest.mark.parametrize("limit_type", ["byte", "char"])
+def test__parallel_runner__skip_file_tracked_in_runner(limit_type):
     """Verify skipped_file_count is incremented on the runner for parallel runs."""
-    config = FluffConfig(overrides={"large_file_skip_byte_limit": 5, "dialect": "ansi"})
+    config = FluffConfig(
+        overrides={f"large_file_skip_{limit_type}_limit": 5, "dialect": "ansi"}
+    )
     lntr = Linter(config=config)
     r = runner.MultiThreadRunner(lntr, config, processes=1)
     # Consume the iterator so the skip logic fires.
