@@ -49,6 +49,12 @@ class Rule_RF03(BaseRule):
 
     "consistent" will be fixed to "qualified" if inconsistency is found.
 
+    Set ``qualify_mixed_wildcards = True`` to require, for example,
+    ``SELECT id, orders.* FROM orders``. A wildcard used this way is independent
+    of the qualification style for other columns. A lone ``SELECT *`` is allowed.
+    This option does not apply to BigQuery, where a source can be a scalar
+    value table and its range variable cannot always be expanded with ``.*``.
+
     **Anti-pattern**
 
     In this example, only the reference to ``b`` is qualified.
@@ -85,6 +91,7 @@ class Rule_RF03(BaseRule):
     groups = ("all", "references")
     config_keywords = [
         "single_table_references",
+        "qualify_mixed_wildcards",
         "force_enable",
     ]
     # If any of the parents would have also triggered the rule, don't fire
@@ -99,6 +106,7 @@ class Rule_RF03(BaseRule):
     _fix_inconsistent_to = "qualified"
     is_fix_compatible = True
     single_table_references: str
+    qualify_mixed_wildcards: bool
 
     def _eval(self, context: RuleContext) -> EvalResultType:
         """Override base class for dialects that use structs, or SELECT aliases."""
@@ -202,6 +210,32 @@ class Rule_RF03(BaseRule):
             for child in query.children:
                 yield from self._visit_queries(child, visited, templater_name)
             return
+        mixed_wildcards = (
+            dict(_mixed_wildcards(query)) if self.qualify_mixed_wildcards else {}
+        )
+        for wildcard, alias in mixed_wildcards.items():
+            if is_qualified(wildcard, query.dialect.name):
+                continue
+            qualifier = alias.segment
+            fixes = []
+            if (
+                qualifier
+                and qualifier.raw_normalized(casefold=False) == alias.ref_str
+                and not qualifier.is_templated
+                and not wildcard.is_templated
+            ):
+                fixes.append(
+                    LintFix.create_before(
+                        wildcard.segments[0],
+                        [qualifier, SymbolSegment(raw=".", type="dot")],
+                        source=[qualifier],
+                    )
+                )
+            yield LintResult(
+                anchor=wildcard,
+                fixes=fixes,
+                description="Qualify the wildcard when selecting other targets.",
+            )
         if query.selectables:
             select_info = query.selectables[0].select_info
             # How many table names are visible from here? If more than one then do
@@ -259,10 +293,15 @@ class Rule_RF03(BaseRule):
                     # fixes are unsafe if there's more than one table visible.
                     fixable = False
 
+                references = select_info.reference_buffer
+                if mixed_wildcards:
+                    references = [
+                        ref for ref in references if ref not in mixed_wildcards
+                    ]
                 yield from _check_references(
                     select_info.table_aliases,
                     select_info.standalone_aliases,
-                    select_info.reference_buffer,
+                    references,
                     select_info.col_aliases,
                     self.single_table_references,
                     query.dialect.name in self._dialects_with_structs,
@@ -289,6 +328,33 @@ class Rule_RF03(BaseRule):
                     children.append(q)
         for child in children:
             yield from self._visit_queries(child, visited, templater_name)
+
+
+def _mixed_wildcards(query: Query) -> Iterator[tuple[BaseSegment, AliasInfo]]:
+    """Find directly projected wildcards with other targets and one named source."""
+    if query.dialect.name == "bigquery":
+        # A range variable can name a scalar value, including through a CTE.
+        # Changing * to value.* would try to expand the fields of that scalar.
+        return
+    for selectable in query.selectables:
+        info = selectable.select_info
+        if not info or len(info.select_targets) < 2 or len(info.table_aliases) != 1:
+            continue
+        alias = info.table_aliases[0]
+        from_clause = selectable.selectable.get_child("from_clause")
+        if not from_clause or not alias.ref_str:
+            continue
+        # Some joins (e.g. a value table function) don't supply a table alias.
+        # Only qualify a wildcard if it expands exactly this one source.
+        expressions = from_clause.get_children("from_expression")
+        if len(expressions) != 1 or [
+            seg for seg in expressions[0].segments if seg.is_code
+        ] != [alias.from_expression_element]:
+            continue
+        for target in info.select_targets:
+            expression = target.get_child("wildcard_expression")
+            if expression and (wildcard := expression.get_child("wildcard_identifier")):
+                yield wildcard, alias
 
 
 def _dml_table_aliases(statement: BaseSegment, dialect_name: str) -> list[AliasInfo]:

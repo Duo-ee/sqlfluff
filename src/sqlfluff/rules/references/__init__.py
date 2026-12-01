@@ -17,6 +17,11 @@ def get_configs_info() -> dict[str, ConfigInfo]:
             "validation": ["consistent", "qualified", "unqualified"],
             "definition": "The expectation for references in single-table select.",
         },
+        "qualify_mixed_wildcards": {
+            "validation": [True, False],
+            "definition": "Require a qualified wildcard when selecting it alongside "
+            "other select targets from a single table.",
+        },
         "unquoted_identifiers_policy": {
             "validation": ["all", "aliases", "column_aliases", "table_aliases"],
             "definition": "Types of unquoted identifiers to flag violations for.",

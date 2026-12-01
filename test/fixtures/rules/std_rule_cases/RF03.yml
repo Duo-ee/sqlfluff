@@ -1,5 +1,118 @@
 rule: RF03
 
+test_fail_mixed_wildcard_uses_single_source:
+  fail_str: SELECT id, * FROM sales.orders
+  fix_str: SELECT id, orders.* FROM sales.orders
+  configs:
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+        single_table_references: unqualified
+
+test_pass_qualified_mixed_wildcard_with_unqualified_columns:
+  pass_str: SELECT t.*, id FROM orders AS t WHERE id > 0
+  configs:
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+        single_table_references: unqualified
+
+test_fail_mixed_wildcard_quoted_alias:
+  fail_str: SELECT 1, * FROM orders AS "My Orders"
+  fix_str: SELECT 1, "My Orders".* FROM orders AS "My Orders"
+  configs:
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+
+test_pass_single_projection_wildcard:
+  pass_str: SELECT * FROM orders WHERE id > 0
+  configs:
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+
+test_pass_star_inside_function:
+  pass_str: SELECT count(*), id FROM orders GROUP BY id
+  configs:
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+
+test_pass_mixed_wildcard_with_join:
+  pass_str: SELECT 42, * FROM orders JOIN clients USING (id)
+  configs:
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+
+test_fail_mixed_wildcards_in_set_expression:
+  fail_str: SELECT 1, * FROM orders UNION ALL SELECT 2, * FROM clients
+  fix_str: SELECT 1, orders.* FROM orders UNION ALL SELECT 2, clients.* FROM clients
+  configs:
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+
+test_pass_mixed_wildcard_default:
+  pass_str: SELECT id, * FROM orders
+
+test_fail_mixed_wildcard_with_templated_target:
+  fail_str: |
+    {% set value = '42' %}
+    SELECT {{ value }}, * FROM orders
+  fix_str: |
+    {% set value = '42' %}
+    SELECT {{ value }}, orders.* FROM orders
+  configs:
+    core:
+      templater: jinja
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+
+test_fail_templated_mixed_wildcard_without_fix:
+  fail_str: |
+    {% set targets = 'id, *' %}
+    SELECT {{ targets }} FROM orders
+  configs:
+    core:
+      templater: jinja
+      ignore_templated_areas: false
+    rules:
+      references.consistent:
+        qualify_mixed_wildcards: true
+
+test_pass_mixed_wildcard_with_value_table_join:
+  pass_str: SELECT 1, * FROM orders CROSS JOIN UNNEST([2, 3]) AS item
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        force_enable: true
+        qualify_mixed_wildcards: true
+
+test_pass_bigquery_scalar_value_table:
+  pass_str: SELECT 1, * FROM (SELECT AS VALUE 2) AS v
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        force_enable: true
+        qualify_mixed_wildcards: true
+
+test_pass_bigquery_scalar_value_table_cte:
+  pass_str: WITH v AS (SELECT AS VALUE 2) SELECT 1, * FROM v
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        force_enable: true
+        qualify_mixed_wildcards: true
+
 # Mixed qualification of references.
 test_fail_single_table_mixed_qualification_of_references:
   fail_str: SELECT my_tbl.bar, baz FROM my_tbl
