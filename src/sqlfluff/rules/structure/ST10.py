@@ -21,10 +21,11 @@ class Rule_ST10(BaseRule):
     an automatic fix, and instead invites the user to resolve the problem
     manually.
 
-    Comparisons containing SQLite's ``random()`` or ``randomblob()`` are
-    skipped because repeated calls can return different values within one
-    statement. This includes nested calls. Other functions retain the usual
-    checks, including unknown functions.
+    Comparisons containing SQLite's ``random()`` or ``randomblob()``, or
+    PostgreSQL's ``random()`` or ``gen_random_uuid()``, are skipped because
+    repeated calls can return different values within one statement. This
+    includes nested calls. Other functions retain the usual checks, including
+    unknown functions.
 
     **Anti-pattern**
 
@@ -52,9 +53,19 @@ class Rule_ST10(BaseRule):
     config_keywords = []
     crawl_behaviour = SegmentSeekerCrawler({"expression"})
     is_fix_compatible = False
-    # SQLite documents these calls as producing random values on each invocation.
-    # https://www.sqlite.org/lang_corefunc.html#random
-    _nondeterministic_functions = {"sqlite": {"RANDOM", "RANDOMBLOB"}}
+    # Name parts follow each dialect's normalization, preserving quoted case and dots.
+    _nondeterministic_functions: dict[str, set[tuple[str, ...]]] = {
+        # https://www.sqlite.org/lang_corefunc.html#random
+        "sqlite": {("RANDOM",), ("RANDOMBLOB",)},
+        # https://www.postgresql.org/docs/current/xfunc-volatility.html
+        # https://www.postgresql.org/docs/current/functions-uuid.html
+        "postgres": {
+            ("random",),
+            ("gen_random_uuid",),
+            ("pg_catalog", "random"),
+            ("pg_catalog", "gen_random_uuid"),
+        },
+    }
 
     def _eval(self, context: RuleContext) -> EvalResultType:
         return [lint_result for lint_result in self._eval_gen(context)]
@@ -152,7 +163,11 @@ class Rule_ST10(BaseRule):
                         continue
                     # Only exempt documented functions that can vary within a statement.
                     if any(
-                        function_name.raw_normalized().upper()
+                        tuple(
+                            part.raw_normalized()
+                            for part in function_name.segments
+                            if part.is_type("identifier", "function_name_identifier")
+                        )
                         in nondeterministic_functions
                         for operand in (lhs, rhs)
                         for function_name in operand.recursive_crawl("function_name")

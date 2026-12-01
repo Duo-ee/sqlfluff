@@ -284,3 +284,89 @@ test_fail_deterministic_functions_sqlite:
   configs:
     core:
       dialect: sqlite
+
+test_pass_random_comparisons_postgres:
+  pass_str: |
+    SELECT random() = random();
+    SELECT RANDOM() != RANDOM();
+    SELECT random() <> random();
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_random_uuid_comparisons_postgres:
+  pass_str: |
+    SELECT gen_random_uuid() = gen_random_uuid();
+    SELECT gen_random_uuid() != gen_random_uuid();
+    SELECT gen_random_uuid() <> gen_random_uuid();
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_nested_random_comparisons_postgres:
+  pass_str: |
+    SELECT abs(random()) = abs(random());
+    SELECT (random() + 1) != (random() + 1);
+    SELECT CAST(gen_random_uuid() AS TEXT) = CAST(gen_random_uuid() AS TEXT);
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_catalog_random_comparisons_postgres:
+  pass_str: |
+    SELECT pg_catalog.random() = pg_catalog.random();
+    SELECT pg_catalog.gen_random_uuid() <> pg_catalog.gen_random_uuid();
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_quoted_random_comparisons_postgres:
+  pass_str: |
+    SELECT "random"() = "random"();
+    SELECT "gen_random_uuid"() != "gen_random_uuid"();
+    SELECT "pg_catalog"."random"() = "pg_catalog"."random"();
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_deterministic_functions_postgres:
+  fail_str: |
+    SELECT lower(email) = lower(email);
+    SELECT now() = now();
+  line_numbers: [1, 2]
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_unknown_random_functions_postgres:
+  fail_str: |
+    SELECT next_value() = next_value();
+    SELECT public.random() = public.random();
+    SELECT "RANDOM"() = "RANDOM"();
+    SELECT "GEN_RANDOM_UUID"() = "GEN_RANDOM_UUID"();
+    SELECT "PG_CATALOG".random() = "PG_CATALOG".random();
+  line_numbers: [1, 2, 3, 4, 5]
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_constant_comparisons_after_random_postgres:
+  fail_str: |
+    SELECT col FROM t
+    WHERE random() = random()
+        OR col = col
+        OR gen_random_uuid() <> gen_random_uuid()
+        OR 1 = 2;
+  line_numbers: [3, 5]
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_quoted_random_function_names_containing_dots_postgres:
+  fail_str: |
+    SELECT "pg_catalog.random"() = "pg_catalog.random"();
+    SELECT "pg_catalog.gen_random_uuid"() = "pg_catalog.gen_random_uuid"();
+  line_numbers: [1, 2]
+  configs:
+    core:
+      dialect: postgres
