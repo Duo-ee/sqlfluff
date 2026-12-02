@@ -440,6 +440,44 @@ def test__process_inline_config():
     assert cfg.get("my_dict", section="jinja") == '[{"k":"v"}]'
 
 
+@pytest.mark.parametrize(
+    "directive,expected_path,expected_value",
+    [
+        ("rules:max_line_length:30", ("core", "max_line_length"), 30),
+        ("rules:tab_space_size:2", ("indentation", "tab_space_size"), 2),
+        (
+            "indentation:allow_implicit_indents:true",
+            ("indentation", "implicit_indents"),
+            "allow",
+        ),
+        (
+            "indentation:allow_implicit_indents:false",
+            ("indentation", "implicit_indents"),
+            "forbid",
+        ),
+        (
+            "rules:L052:semicolon_newline:true",
+            ("rules", "convention.terminator", "multiline_newline"),
+            True,
+        ),
+        ("max_parse_depth:", ("core", "max_parse_depth"), 0),
+        ("max_parse_nodes:", ("core", "max_parse_nodes"), 0),
+    ],
+)
+def test__process_inline_config__uses_validated_values(
+    directive, expected_path, expected_value
+):
+    """Inline directives apply both migrated keys and normalized values."""
+    cfg = FluffConfig(
+        configs={
+            "core": {"dialect": "ansi"},
+            "indentation": {"implicit_indents": "require"},
+        }
+    )
+    cfg.process_inline_config(f"-- sqlfluff:{directive}", "test.sql")
+    assert cfg.get_section(expected_path) == expected_value
+
+
 def test__process_inline_config__malformed_equals_syntax():
     """Malformed inline config using `=` syntax should warn, not crash."""
     cfg = FluffConfig(overrides={"dialect": "ansi"})

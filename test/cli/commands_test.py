@@ -200,6 +200,22 @@ def test__cli__command_file_inline_dialect(command, inline_dialect, tmp_path):
     assert "Traceback (most recent call last)" not in result.stderr
 
 
+def test__cli__lint_migrated_inline_config():
+    """A migrated inline line-length limit changes actual linting."""
+    result = invoke_assert_code(
+        ret_code=1,
+        args=[
+            lint,
+            ["--ignore-local-config", "--dialect=ansi", "--rules=LT05", "-"],
+        ],
+        cli_input=(
+            "-- sqlfluff:rules:max_line_length:30\n"
+            "SELECT 'a line which is longer than thirty characters';\n"
+        ),
+    )
+    assert "L:   2 | P:   1 | LT05" in result.stdout
+
+
 def test__cli__command_parse_error_dialect_explicit_warning():
     """Check parsing error raises the right warning."""
     # For any parsing error there should be a non-zero exit code

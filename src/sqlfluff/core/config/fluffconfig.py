@@ -792,8 +792,8 @@ class FluffConfig:
         validate_config_dict(config_dict, f"inline config in {fname}")
         config_val = list(iter_records_from_nested_dict(config_dict))[0]
 
-        # Set the value
-        self.set_value(config_key, config_value)
+        # Apply the validated record, including migrated keys and normalized values.
+        self.set_value(*config_val)
         # If the config is for dialect, initialise the dialect.
         if config_val[0] == ("core", "dialect"):
             dialect_value = config_val[1]
