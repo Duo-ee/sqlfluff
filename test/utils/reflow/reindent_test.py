@@ -9,21 +9,26 @@ Specifically:
 import logging
 import sys
 from typing import Callable
+from uuid import UUID
 
 import pytest
 
 from sqlfluff.core import FluffConfig, Linter
 from sqlfluff.core.linter.fix import apply_fixes, compute_anchor_edit_info
+from sqlfluff.core.parser import PositionMarker
+from sqlfluff.core.parser.segments import TemplateSegment
 from sqlfluff.core.plugin import hookimpl
 from sqlfluff.core.plugin.host import get_plugin_manager, purge_plugin_manager
 from sqlfluff.core.templaters import RawTemplater
 from sqlfluff.core.templaters.base import RawFileSlice, TemplatedFileSlice
 from sqlfluff.core.templaters.jinja import JinjaTemplater
+from sqlfluff.utils.reflow.elements import ReflowElement
 from sqlfluff.utils.reflow.helpers import deduce_line_indent, fixes_from_results
 from sqlfluff.utils.reflow.reindent import (
     _crawl_indent_points,
     _IndentLine,
     _IndentPoint,
+    _inline_template_alternative_length,
     lint_indent_points,
 )
 from sqlfluff.utils.reflow.sequence import ReflowSequence
@@ -33,6 +38,65 @@ def parse_ansi_string(sql, config):
     """Parse an ansi sql string for testing."""
     linter = Linter(config=config)
     return linter.parse_string(sql).tree
+
+
+@pytest.mark.parametrize(
+    "block_type,changes",
+    [
+        pytest.param("block_mid", {"block_type": "block_end"}, id="no-middle-tag"),
+        pytest.param("block_start", {"block_uuid": None}, id="no-block-identity"),
+        pytest.param("block_mid", {"block_uuid": UUID(int=0)}, id="unrelated-blocks"),
+        pytest.param("block_mid", {"pos_marker": None}, id="no-source-position"),
+        pytest.param("block_mid", {"source_slice": slice(0, 1)}, id="overlapping-tags"),
+        pytest.param(
+            "skipped_source", {"source_slice": slice(0, 1)}, id="unrelated-source"
+        ),
+    ],
+)
+def test_reflow_inline_alternative_incomplete_template_metadata(block_type, changes):
+    """Skip incomplete or unrelated template placeholders safely."""
+    sql = (
+        "SELECT a FROM t\n"
+        "{% if flag %}WHERE b_column_with_a_long_name = 1"
+        "{% else %}WHERE c_column_with_a_long_name = 2{% endif %}"
+    )
+    root = parse_ansi_string(sql, FluffConfig(overrides={"dialect": "ansi"}))
+    placeholders = [
+        segment for segment in root.raw_segments if isinstance(segment, TemplateSegment)
+    ]
+    anchor = placeholders[0]
+    assert (
+        _inline_template_alternative_length(
+            [ReflowElement(tuple(placeholders))], anchor, 80
+        )
+        == 104
+    )
+
+    segments = []
+    for segment in placeholders:
+        attributes = {
+            "pos_marker": segment.pos_marker,
+            "source_str": segment.source_str,
+            "block_type": segment.block_type,
+            "block_uuid": segment.block_uuid,
+        }
+        if segment.block_type == block_type:
+            attributes.update(changes)
+            source_slice = attributes.pop("source_slice", None)
+            if source_slice is not None:
+                attributes["pos_marker"] = PositionMarker(
+                    source_slice,
+                    segment.pos_marker.templated_slice,
+                    segment.pos_marker.templated_file,
+                )
+        segments.append(TemplateSegment(**attributes))
+
+    assert (
+        _inline_template_alternative_length(
+            [ReflowElement(tuple(segments))], anchor, 80
+        )
+        == 0
+    )
 
 
 class SpecialMarkerInserter(JinjaTemplater):

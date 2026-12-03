@@ -1225,6 +1225,24 @@ test_pass_unrendered_jinja_branch_with_noqa:
     core:
       max_line_length: 90
 
+test_pass_unrendered_alternative_on_separate_source_lines:
+  # Each physical source line fits even though the skipped branch has a newline.
+  pass_str: |
+    SELECT {% if false %}12345
+    + 123456789{% else %}1{% endif %}
+  configs:
+    core:
+      max_line_length: 80
+
+test_pass_inline_alternative_inside_loop:
+  # Rendering can repeat lines whose anchors belong to an earlier source line.
+  pass_str: |
+    {% for i in [1,2] %}SELECT {% if loop.first %}1{% else %}2{% endif %};
+    {% endfor %}
+  configs:
+    core:
+      max_line_length: 80
+
 test_pass_unrendered_jinja_branch_with_ignored_comment:
   pass_str: |
     SELECT a FROM t
