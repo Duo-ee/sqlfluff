@@ -370,3 +370,68 @@ test_fail_quoted_random_function_names_containing_dots_postgres:
   configs:
     core:
       dialect: postgres
+
+test_pass_uuidv4_comparisons_postgres:
+  pass_str: |
+    SELECT uuidv4() = uuidv4();
+    SELECT UUIDV4() != UUIDV4();
+    SELECT "uuidv4"() <> "uuidv4"();
+    SELECT pg_catalog.uuidv4() = pg_catalog.uuidv4();
+    SELECT "pg_catalog"."uuidv4"() = "pg_catalog"."uuidv4"();
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_uuidv7_comparisons_postgres:
+  pass_str: |
+    SELECT uuidv7() = uuidv7();
+    SELECT UUIDV7() != UUIDV7();
+    SELECT "uuidv7"() <> "uuidv7"();
+    SELECT pg_catalog.uuidv7() = pg_catalog.uuidv7();
+    SELECT "pg_catalog"."uuidv7"() = "pg_catalog"."uuidv7"();
+    SELECT uuidv7(INTERVAL '1 day') = uuidv7(INTERVAL '1 day');
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_nested_uuid_generators_postgres:
+  pass_str: |
+    SELECT CAST(uuidv4() AS TEXT) = CAST(uuidv4() AS TEXT);
+    SELECT COALESCE(uuidv7(), gen_random_uuid()) = COALESCE(uuidv7(), gen_random_uuid());
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_unknown_uuid_generators_postgres:
+  fail_str: |
+    SELECT public.uuidv4() = public.uuidv4();
+    SELECT public.uuidv7() = public.uuidv7();
+    SELECT "UUIDV4"() = "UUIDV4"();
+    SELECT "UUIDV7"() = "UUIDV7"();
+    SELECT "PG_CATALOG".uuidv4() = "PG_CATALOG".uuidv4();
+    SELECT "pg_catalog.uuidv7"() = "pg_catalog.uuidv7"();
+  line_numbers: [1, 2, 3, 4, 5, 6]
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_constant_comparisons_after_uuid_generators_postgres:
+  fail_str: |
+    SELECT col FROM t
+    WHERE uuidv4() = uuidv4()
+        OR col = col
+        OR uuidv7(INTERVAL '1 day') <> uuidv7(INTERVAL '1 day')
+        OR 1 = 2;
+  line_numbers: [3, 5]
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_unknown_uuid_generators_sqlite:
+  fail_str: |
+    SELECT uuidv4() = uuidv4();
+    SELECT uuidv7() = uuidv7();
+  line_numbers: [1, 2]
+  configs:
+    core:
+      dialect: sqlite

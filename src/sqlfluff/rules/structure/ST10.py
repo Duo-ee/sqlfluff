@@ -22,10 +22,10 @@ class Rule_ST10(BaseRule):
     manually.
 
     Comparisons containing SQLite's ``random()`` or ``randomblob()``, or
-    PostgreSQL's ``random()`` or ``gen_random_uuid()``, are skipped because
-    repeated calls can return different values within one statement. This
-    includes nested calls. Other functions retain the usual checks, including
-    unknown functions.
+    PostgreSQL's ``random()``, ``gen_random_uuid()``, ``uuidv4()`` or
+    ``uuidv7()``, are skipped because repeated calls can return different values
+    within one statement. This includes nested calls. Other functions retain
+    the usual checks, including unknown functions.
 
     **Anti-pattern**
 
@@ -59,11 +59,16 @@ class Rule_ST10(BaseRule):
         "sqlite": {("RANDOM",), ("RANDOMBLOB",)},
         # https://www.postgresql.org/docs/current/xfunc-volatility.html
         # https://www.postgresql.org/docs/current/functions-uuid.html
+        # PostgreSQL 18 added uuidv4/uuidv7; both are VOLATILE in pg_proc.
         "postgres": {
             ("random",),
             ("gen_random_uuid",),
+            ("uuidv4",),
+            ("uuidv7",),
             ("pg_catalog", "random"),
             ("pg_catalog", "gen_random_uuid"),
+            ("pg_catalog", "uuidv4"),
+            ("pg_catalog", "uuidv7"),
         },
     }
 
