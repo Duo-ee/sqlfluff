@@ -198,6 +198,77 @@ test_pass_ignore_word2:
       references.keywords:
         ignore_words: date
 
+test_pass_quoted_cte_ignore_word_postgres:
+  pass_str: WITH "select" AS (SELECT 1) SELECT * FROM "select"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+        ignore_words: select
+
+test_pass_quoted_cte_ignore_word_tsql:
+  pass_str: WITH [select] AS (SELECT 1 AS amount) SELECT * FROM [select]
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+        ignore_words: SeLeCt
+
+test_pass_quoted_cte_ignore_word_bigquery:
+  pass_str: WITH `select` AS (SELECT 1 AS amount) SELECT * FROM `select`
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+        ignore_words: select
+
+test_pass_quoted_cte_ignore_words_regex:
+  pass_str: WITH "select" AS (SELECT 1) SELECT * FROM "select"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+        ignore_words_regex: '^select$'
+
+test_pass_legacy_quoted_ignore_word:
+  pass_str: WITH "select" AS (SELECT 1) SELECT * FROM "select"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+        ignore_words: '"select"'
+
+test_pass_legacy_quoted_ignore_regex:
+  pass_str: WITH "select" AS (SELECT 1) SELECT * FROM "select"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+        ignore_words_regex: '^"select"$'
+
+test_fail_quoted_cte_ignore_words_require_full_match:
+  fail_str: WITH "select" AS (SELECT 1) SELECT * FROM "select"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.keywords:
+        quoted_identifiers_policy: table_aliases
+        ignore_words: sel
+        ignore_words_regex: '^sel$'
+
 test_pass_ignore_words_regex1:
   pass_str: CREATE TABLE artist(create TEXT)
   configs:

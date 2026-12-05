@@ -21,6 +21,9 @@ class Rule_RF04(BaseRule):
        Note that `reserved` keywords cannot be used as unquoted identifiers
        and will cause parsing errors and so are not covered by this rule.
 
+       ``ignore_words`` and ``ignore_words_regex`` match both the raw spelling
+       and the unquoted content of quoted identifiers.
+
     **Anti-pattern**
 
     In this example, ``SUM`` (built-in function) is used as an alias.
@@ -80,6 +83,14 @@ class Rule_RF04(BaseRule):
             return LintResult(memory=context.memory)
 
         quoted = context.segment.is_type("quoted_identifier")
+        if quoted and (ignore_words_list or self.ignore_words_regex):
+            identifier = context.segment.raw_normalized(casefold=False)
+            if ignore_words_list and identifier.lower() in ignore_words_list:
+                return LintResult(memory=context.memory)
+            if self.ignore_words_regex and regex.search(
+                self.ignore_words_regex, identifier
+            ):
+                return LintResult(memory=context.memory)
         policy = (
             self.quoted_identifiers_policy
             if quoted
