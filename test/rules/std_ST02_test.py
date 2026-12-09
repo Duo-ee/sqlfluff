@@ -20,6 +20,8 @@ from sqlfluff.core import Linter
         ("(SELECT 2)", False),
         ("value IN (2) + 2", False),
         ("EXISTS(SELECT 1) + 2", False),
+        pytest.param("value IN (2) -> '$'", False, id="json-in-result"),
+        pytest.param("value ISNULL -> '$'", False, id="json-isnull-result"),
         ("TRUE + 2", False),
         ("(value = 2) + 2", False),
         ("value = 2", True),
@@ -43,6 +45,8 @@ from sqlfluff.core import Linter
 @pytest.mark.parametrize("negated", [False, True])
 def test_st02_sqlite_boolean_results(condition, simplify, negated):
     """Preserve SQLite values and storage classes across the automatic fix."""
+    if "->" in condition and sqlite3.sqlite_version_info < (3, 38, 0):
+        pytest.skip("SQLite JSON operators require SQLite 3.38.0")
     then, otherwise = ("FALSE", "TRUE") if negated else ("TRUE", "FALSE")
     sql = (
         f"SELECT CASE WHEN {condition} THEN {then} ELSE {otherwise} END AS result "
@@ -51,7 +55,6 @@ def test_st02_sqlite_boolean_results(condition, simplify, negated):
     linted = Linter(dialect="sqlite", rules=["ST02"]).lint_string(sql, fix=True)
     assert all(violation.rule_code() == "ST02" for violation in linted.violations)
     fixed = linted.fix_string()[0]
-    assert (fixed != sql) == (simplify or negated)
     with closing(sqlite3.connect(":memory:")) as connection:
         connection.execute("CREATE TABLE input_values(value)")
         connection.executemany(
@@ -65,3 +68,4 @@ def test_st02_sqlite_boolean_results(condition, simplify, negated):
             f"SELECT result, typeof(result) FROM ({fixed})"
         ).fetchall()
     assert before == after
+    assert (fixed != sql) == (simplify or negated)

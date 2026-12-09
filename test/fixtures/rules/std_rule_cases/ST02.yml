@@ -11,6 +11,8 @@ test_pass_sqlite_non_boolean_conditions:
         CASE WHEN (value) THEN TRUE ELSE FALSE END,
         CASE WHEN value IN (2) + 2 THEN TRUE ELSE FALSE END,
         CASE WHEN EXISTS(SELECT 1) + 2 THEN TRUE ELSE FALSE END,
+        CASE WHEN value IN (2) -> '$' THEN TRUE ELSE FALSE END,
+        CASE WHEN value ISNULL -> '$' THEN TRUE ELSE FALSE END,
         CASE WHEN TRUE + 2 THEN TRUE ELSE FALSE END,
         CASE WHEN (value = 2) + 2 THEN TRUE ELSE FALSE END
     FROM input_values;

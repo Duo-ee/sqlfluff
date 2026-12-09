@@ -131,9 +131,12 @@ class Rule_ST02(BaseRule):
             and segments[0].raw_upper == "NOT"
         ):
             return True
-        # Arithmetic can follow predicates such as IN or EXISTS and change the
-        # result to an arbitrary number. Keep these conditions as CASE expressions.
-        if any(segment.is_type("binary_operator") for segment in segments):
+        # Arithmetic or JSON extraction can follow a predicate and change its
+        # result's value or storage class. Keep these conditions as CASE expressions.
+        if any(
+            segment.is_type("binary_operator", "column_path_operator")
+            for segment in segments
+        ):
             return False
         return any(
             segment.is_type("comparison_operator")
