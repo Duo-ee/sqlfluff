@@ -1,5 +1,34 @@
 rule: ST02
 
+test_pass_sqlite_non_boolean_conditions:
+  pass_str: |
+    SELECT
+        CASE WHEN 2 THEN TRUE ELSE FALSE END,
+        CASE WHEN 'abc' THEN TRUE ELSE FALSE END,
+        CASE WHEN value THEN TRUE ELSE FALSE END,
+        CASE WHEN abs(value) THEN TRUE ELSE FALSE END,
+        CASE WHEN CAST(value AS BOOLEAN) THEN TRUE ELSE FALSE END,
+        CASE WHEN (value) THEN TRUE ELSE FALSE END,
+        CASE WHEN value IN (2) + 2 THEN TRUE ELSE FALSE END,
+        CASE WHEN EXISTS(SELECT 1) + 2 THEN TRUE ELSE FALSE END,
+        CASE WHEN TRUE + 2 THEN TRUE ELSE FALSE END,
+        CASE WHEN (value = 2) + 2 THEN TRUE ELSE FALSE END
+    FROM input_values;
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_sqlite_boolean_condition:
+  fail_str: SELECT CASE WHEN ((value = 2)) THEN TRUE ELSE FALSE END FROM input_values;
+  fix_str: SELECT coalesce(((value = 2)), false) FROM input_values;
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_ansi_boolean_column_condition:
+  fail_str: SELECT CASE WHEN flag THEN TRUE ELSE FALSE END FROM input_values;
+  fix_str: SELECT coalesce(flag, false) FROM input_values;
+
 test_fail_negated_case_is_null:
   fail_str: SELECT CASE WHEN TRUE THEN FALSE ELSE TRUE END IS NULL;
   fix_str: SELECT (not coalesce(TRUE, false)) IS NULL;

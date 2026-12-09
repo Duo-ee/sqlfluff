@@ -36,6 +36,10 @@ class FunctionContentsSegment(BaseSegment):
 class Rule_ST02(BaseRule):
     """Unnecessary ``CASE`` statement.
 
+    SQLite conditions may return arbitrary scalar values. A ``CASE`` returning
+    ``TRUE``/``FALSE`` is simplified only when its condition is a recognized
+    boolean expression. The reverse ``FALSE``/``TRUE`` form can still use ``NOT``.
+
     **Anti-pattern**
 
     ``CASE`` statement returns booleans.
@@ -100,6 +104,51 @@ class Rule_ST02(BaseRule):
     groups: tuple[str, ...] = ("all", "structure")
     crawl_behaviour = SegmentSeekerCrawler({"case_expression"})
     is_fix_compatible = True
+
+    @staticmethod
+    def _is_sqlite_boolean_condition(expression: BaseSegment) -> bool:
+        """Recognize conditions that return only 0, 1 or NULL in SQLite."""
+        segments = [segment for segment in expression.segments if segment.is_code]
+        if expression.is_type("bracketed"):
+            segments = [
+                segment
+                for segment in segments
+                if not segment.is_type("start_bracket", "end_bracket")
+            ]
+        if len(segments) == 1:
+            segment = segments[0]
+            if segment.is_type("boolean_literal", "null_literal"):
+                return True
+            return segment.is_type("expression", "bracketed") and (
+                Rule_ST02._is_sqlite_boolean_condition(segment)
+            )
+        if any(
+            segment.is_type("binary_operator") and segment.raw_upper in ("AND", "OR")
+            for segment in segments
+        ) or (
+            segments
+            and segments[0].is_type("keyword")
+            and segments[0].raw_upper == "NOT"
+        ):
+            return True
+        # Arithmetic can follow predicates such as IN or EXISTS and change the
+        # result to an arbitrary number. Keep these conditions as CASE expressions.
+        if any(segment.is_type("binary_operator") for segment in segments):
+            return False
+        return any(
+            segment.is_type("comparison_operator")
+            or (
+                segment.is_type("keyword")
+                and segment.raw_upper
+                in ("IS", "ISNULL", "NOTNULL", "IN", "BETWEEN", "LIKE", "GLOB")
+            )
+            for segment in segments
+        ) or (
+            len(segments) == 2
+            and segments[0].is_type("keyword")
+            and segments[0].raw_upper == "EXISTS"
+            and segments[1].is_type("bracketed")
+        )
 
     @staticmethod
     def _coalesce_fix_list(
@@ -230,6 +279,16 @@ class Rule_ST02(BaseRule):
                     coalesce_arg_1: BaseSegment = condition_expression
                     coalesce_arg_2: BaseSegment = KeywordSegment("false")
                     preceding_not = then_expression.raw_upper == "FALSE"
+
+                    # SQLite converts CASE conditions to boolean, while COALESCE
+                    # preserves a non-NULL operand's value and storage class.
+                    # https://www.sqlite.org/lang_expr.html#booleanexpr
+                    if (
+                        context.dialect.name == "sqlite"
+                        and not preceding_not
+                        and not self._is_sqlite_boolean_condition(condition_expression)
+                    ):
+                        return None
 
                     fixes = self._coalesce_fix_list(
                         context,
