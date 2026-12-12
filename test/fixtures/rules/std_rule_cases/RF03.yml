@@ -1880,3 +1880,145 @@ test_fail_no_fix_postgres_lateral_subquery_outer_unnest_alias_9134:
     rules:
       references.consistent:
         single_table_references: consistent
+
+test_fail_postgres_quoted_table_8956:
+  fail_str: SELECT "c" FROM "t"
+  fix_str: SELECT "t"."c" FROM "t"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_postgres_escaped_alias_8956:
+  fail_str: SELECT c AS result FROM t AS "a""b"
+  fix_str: SELECT "a""b".c AS result FROM t AS "a""b"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_postgres_quoted_dot_8956:
+  fail_str: SELECT c FROM public."My.Table"
+  fix_str: SELECT "My.Table".c FROM public."My.Table"
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_tsql_brackets_8956:
+  fail_str: SELECT c FROM [dbo].[Order Details]
+  fix_str: SELECT [Order Details].c FROM [dbo].[Order Details]
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_mysql_keyword_8956:
+  fail_str: SELECT `select` FROM `order`
+  fix_str: SELECT `order`.`select` FROM `order`
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_mysql_single_quoted_alias_8956:
+  fail_str: SELECT c FROM t AS 'a'
+  fix_str: SELECT `a`.c FROM t AS 'a'
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_mysql_double_quoted_alias_8956:
+  fail_str: SELECT c FROM t AS "a"
+  fix_str: SELECT `a`.c FROM t AS "a"
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_mysql_embedded_backtick_8956:
+  fail_str: SELECT c FROM t AS 'a`b'
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_sqlite_single_quoted_alias_8956:
+  fail_str: SELECT c FROM t AS 'my table'
+  fix_str: SELECT 'my table'.c FROM t AS 'my table'
+  configs:
+    core:
+      dialect: sqlite
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_tsql_string_alias_8956:
+  fail_str: SELECT c FROM t AS 'a'
+  fix_str: SELECT a.c FROM t AS 'a'
+  configs:
+    core:
+      dialect: tsql
+    rules:
+      references.consistent:
+        single_table_references: qualified
+
+test_fail_bigquery_quoted_table_8956:
+  fail_str: SELECT c FROM `t`
+  fix_str: SELECT `t`.c FROM `t`
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        single_table_references: qualified
+        force_enable: true
+
+test_fail_bigquery_quoted_path_8956:
+  fail_str: SELECT c FROM `my-project.dataset.MyTable`
+  fix_str: SELECT `MyTable`.c FROM `my-project.dataset.MyTable`
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        single_table_references: qualified
+        force_enable: true
+
+test_fail_bigquery_dashed_table_8956:
+  fail_str: SELECT c FROM my-table
+  fix_str: SELECT `my-table`.c FROM my-table
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        single_table_references: qualified
+        force_enable: true
+
+test_fail_bigquery_dotted_alias_8956:
+  fail_str: SELECT c FROM tbl AS `alias.name`
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      references.consistent:
+        single_table_references: qualified
+        force_enable: true

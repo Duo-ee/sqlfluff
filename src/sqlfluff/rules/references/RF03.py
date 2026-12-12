@@ -598,6 +598,42 @@ def _check_references(
         yield lint_res
 
 
+def _table_qualifier(
+    name: str, source: Optional[BaseSegment], dialect_name: str
+) -> Optional[BaseSegment]:
+    """Build a qualifier without losing the source identifier's quoting."""
+    if source and source.is_type("quoted_identifier"):
+        if dialect_name in ("mysql", "mariadb") and source.is_type(
+            "single_quote", "double_quote"
+        ):
+            # String quotes are valid in an alias declaration only. The lexer
+            # cannot round-trip a backtick embedded in a quoted identifier.
+            if "`" in name:
+                return None
+        elif source.is_type("single_quote") and dialect_name != "sqlite":
+            # SQLite also accepts a single-quoted identifier before a dot.
+            # Other string aliases keep their existing unquoted spelling.
+            return IdentifierSegment(raw=name, type="naked_identifier")
+        elif dialect_name == "bigquery" and source.is_type("back_quote"):
+            # A dotted alias would be read as multiple path components.
+            if "." in name:
+                return None
+            # A quoted path is one token. Use only the table component.
+            return source.edit(raw=f"`{name}`")
+        else:
+            return source.edit()
+    elif dialect_name != "bigquery" or "-" not in name:
+        return IdentifierSegment(raw=name, type="naked_identifier")
+
+    # MySQL string aliases and BigQuery dashed table names both need
+    # backticks when used as column qualifiers.
+    return IdentifierSegment(
+        raw=f"`{name}`",
+        instance_types=("quoted_identifier", "identifier", "back_quote"),
+        trim_chars=("`",),
+    )
+
+
 def _validate_one_reference(
     single_table_references: str,
     ref: ObjectReferenceSegment,
@@ -696,19 +732,15 @@ def _validate_one_reference(
 
     fixes = None
     if fixable and not ref_is_templated:
-        fixes = [
-            LintFix.create_before(
-                ref.segments[0] if len(ref.segments) else ref,
-                source=[table_ref_str_source] if table_ref_str_source else None,
-                edit_segments=[
-                    IdentifierSegment(
-                        raw=table_ref_str,
-                        type="naked_identifier",
-                    ),
-                    SymbolSegment(raw=".", type="symbol"),
-                ],
-            )
-        ]
+        qualifier = _table_qualifier(table_ref_str, table_ref_str_source, dialect_name)
+        if qualifier:
+            fixes = [
+                LintFix.create_before(
+                    ref.segments[0] if len(ref.segments) else ref,
+                    source=[table_ref_str_source] if table_ref_str_source else None,
+                    edit_segments=[qualifier, SymbolSegment(raw=".", type="symbol")],
+                )
+            ]
     return LintResult(
         anchor=ref,
         fixes=fixes,
