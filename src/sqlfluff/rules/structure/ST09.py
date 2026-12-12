@@ -10,7 +10,6 @@ from sqlfluff.core.dialects.common import (
 from sqlfluff.core.parser import BaseSegment, SymbolSegment
 from sqlfluff.core.rules import BaseRule, LintFix, LintResult, RuleContext
 from sqlfluff.core.rules.crawlers import SegmentSeekerCrawler
-from sqlfluff.utils.functional import FunctionalContext, Segments
 
 
 class Rule_ST09(BaseRule):
@@ -103,25 +102,31 @@ class Rule_ST09(BaseRule):
         # STEP 0.
         table_aliases: list[str] = []
 
-        children = FunctionalContext(context).segment.children()
-
-        # we use recursive_crawl to deal with brackets
-        join_clauses = children.recursive_crawl("join_clause")
-
-        join_on_conditions = join_clauses.children().recursive_crawl(
-            "join_on_condition"
+        # Look through brackets, but leave subqueries to their own
+        # from_expression. They can reuse the same aliases in a different order.
+        join_clauses = list(
+            context.segment.recursive_crawl(
+                "join_clause", no_recursive_seg_type="select_statement"
+            )
         )
+        join_on_conditions = [
+            condition
+            for clause in join_clauses
+            for condition in clause.get_children("join_on_condition")
+        ]
 
         # we only care about join_on_condition segments
         if len(join_on_conditions) == 0:
             return None
 
         # the first alias comes from the from clause
-        from_expression_alias_info = next(
-            get_from_expression_element_alias(
-                children.recursive_crawl("from_expression_element")[0],
-                context.dialect.name,
+        first_source = next(
+            context.segment.recursive_crawl(
+                "from_expression_element", no_recursive_seg_type="select_statement"
             )
+        )
+        from_expression_alias_info = next(
+            get_from_expression_element_alias(first_source, context.dialect.name)
         )
         from_expression_alias: str = (
             from_expression_alias_info.segment.raw_normalized(False)
@@ -134,7 +139,7 @@ class Rule_ST09(BaseRule):
         # the rest of the aliases come from the different join clauses
         join_clause_alias_infos: list[AliasInfo] = [
             get_join_clause_aliases(join_clause, context.dialect.name)[0][1]
-            for join_clause in [clause for clause in join_clauses]
+            for join_clause in join_clauses
         ]
 
         join_clause_aliases = [
@@ -153,16 +158,17 @@ class Rule_ST09(BaseRule):
         # STEP 1.
         conditions: list[list[BaseSegment]] = []
 
-        join_on_condition__expressions = join_on_conditions.children().recursive_crawl(
-            "expression"
-        )
-
-        for expression in join_on_condition__expressions:
-            expression_group = []
-            for element in Segments(expression).children():
-                if element.type not in ("whitespace", "newline"):
-                    expression_group.append(element)
-            conditions.append(expression_group)
+        for condition in join_on_conditions:
+            for expression in condition.recursive_crawl(
+                "expression", no_recursive_seg_type="select_statement"
+            ):
+                conditions.append(
+                    [
+                        element
+                        for element in expression.segments
+                        if element.type not in ("whitespace", "newline")
+                    ]
+                )
 
         # STEP 2.
         subconditions: list[list[list[BaseSegment]]] = []

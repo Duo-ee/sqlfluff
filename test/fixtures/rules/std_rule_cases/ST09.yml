@@ -545,6 +545,34 @@ test_fail_later_table_first_quoted_table_not_columns:
         on "foo"."a" = "bar"."a"
         and foo."b" = "bar"."b"
 
+test_pass_correlated_where_is_not_a_join_condition:
+  pass_str: |
+    SELECT * FROM a JOIN b
+        ON a.id = b.id
+        AND EXISTS (SELECT 1 FROM c WHERE b.k = a.k AND c.id = a.id)
+
+test_pass_inner_join_has_its_own_table_order:
+  pass_str: |
+    SELECT * FROM a JOIN b
+        ON a.id = b.id
+        AND EXISTS (SELECT 1 FROM b JOIN a ON b.k = a.k)
+
+test_pass_correlated_join_has_no_local_order_for_outer_table:
+  pass_str: |
+    SELECT * FROM a JOIN b
+        ON a.id = b.id
+        AND EXISTS (SELECT 1 FROM c JOIN d ON d.k = a.k)
+
+test_fail_reorder_outer_and_inner_joins_independently:
+  fail_str: |
+    SELECT * FROM a JOIN b
+        ON b.id = a.id
+        AND EXISTS (SELECT 1 FROM b JOIN a ON a.k = b.k)
+  fix_str: |
+    SELECT * FROM a JOIN b
+        ON a.id = b.id
+        AND EXISTS (SELECT 1 FROM b JOIN a ON b.k = a.k)
+
 test_pass_directional_operator_tilde_postgres:
   # The ~ operator is directional in PostgreSQL (regex match, case-sensitive).
   # Reordering the operands would change the meaning, so ST09 should ignore it.
