@@ -53,6 +53,29 @@ test_pass_later_table_first:
       structure.join_condition_order:
         preferred_first_table_in_join_clause: later
 
+test_fail_sqlite_keep_comparison_order:
+  # a.k and b.k can have different collations. Report the order without
+  # changing which column determines the comparison.
+  fail_str: SELECT a.k FROM a JOIN b ON b.k = a.k
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_sqlite_later_first_no_fix:
+  fail_str: SELECT a.k FROM a JOIN b ON a.k < b.k AND a.name = b.name
+  configs:
+    core:
+      dialect: sqlite
+    rules:
+      structure.join_condition_order:
+        preferred_first_table_in_join_clause: later
+
+test_pass_sqlite_earlier_first:
+  pass_str: SELECT a.k FROM a JOIN b ON a.k = b.k
+  configs:
+    core:
+      dialect: sqlite
+
 test_fail_earlier_table_first:
   fail_str: |
     select

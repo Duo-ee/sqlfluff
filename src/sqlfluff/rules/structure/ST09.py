@@ -30,6 +30,10 @@ class Rule_ST09(BaseRule):
     .. note::
        Joins in ``WHERE`` clauses are currently not supported by this rule.
 
+       In SQLite, the left column's collation can determine which rows
+       match. The rule reports the ordering violation but leaves the
+       comparison unchanged because the column collations are unknown.
+
     **Anti-pattern**
 
     In this example, the tables that were referenced later are listed first
@@ -293,7 +297,7 @@ class Rule_ST09(BaseRule):
         else:
             return LintResult(
                 anchor=anchor_segment,
-                fixes=fixes,
+                fixes=[] if context.dialect.name == "sqlite" else fixes,
                 description=(
                     "Joins should list the table referenced "
                     f"{self.preferred_first_table_in_join_clause} first."
