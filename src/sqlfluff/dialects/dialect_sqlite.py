@@ -813,6 +813,17 @@ class TargetlessUpsertClauseSegment(UpsertClauseSegment):
     )
 
 
+class InsertAliasExpressionSegment(ansi.AliasExpressionSegment):
+    """An INSERT target alias requires AS and ends before the target column list."""
+
+    match_grammar = Sequence(
+        Indent,
+        Ref("AsAliasOperatorSegment"),
+        Ref("SingleIdentifierGrammar"),
+        Dedent,
+    )
+
+
 class InsertStatementSegment(BaseSegment):
     """An`INSERT` statement.
 
@@ -842,6 +853,7 @@ class InsertStatementSegment(BaseSegment):
         "INTO",
         Indent,
         Ref("TableReferenceSegment"),
+        Ref("InsertAliasExpressionSegment", optional=True),
         Ref("BracketedColumnReferenceListGrammar", optional=True),
         Dedent,
         OneOf(

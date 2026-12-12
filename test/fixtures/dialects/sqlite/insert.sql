@@ -33,3 +33,9 @@ INSERT INTO t1 (a, b, c) DEFAULT VALUES RETURNING a AS foo, *;
 INSERT INTO t1 (a, b, c) DEFAULT VALUES RETURNING a AS foo;
 
 INSERT INTO users (name, email) VALUES (1, 2) RETURNING *;
+
+INSERT INTO t AS existing (id, n) VALUES (1, 2)
+ON CONFLICT (id) DO UPDATE SET n = existing.n + excluded.n
+RETURNING n;
+
+REPLACE INTO t AS "target" VALUES (1, 5);

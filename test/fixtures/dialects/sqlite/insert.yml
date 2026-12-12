@@ -3,7 +3,7 @@
 # computed by SQLFluff when running the tests. Please run
 # `python test/generate_parse_fixture_yml.py`  to generate them after adding or
 # altering SQL files.
-_hash: 6f8514936a7469d9632fa8a551be77b6a186f6870a9b6e97abc85ffbd0565c40
+_hash: a020f62bc019985952d3eb3dde0a8241f435ba3cc67504aa749a7559dd75ec9c
 file:
 - statement:
     insert_statement:
@@ -571,4 +571,87 @@ file:
         wildcard_expression:
           wildcard_identifier:
             star: '*'
+- statement_terminator: ;
+- statement:
+    insert_statement:
+    - keyword: INSERT
+    - keyword: INTO
+    - table_reference:
+        naked_identifier: t
+    - alias_expression:
+        alias_operator:
+          keyword: AS
+        naked_identifier: existing
+    - bracketed:
+      - start_bracket: (
+      - column_reference:
+          naked_identifier: id
+      - comma: ','
+      - column_reference:
+          naked_identifier: n
+      - end_bracket: )
+    - values_clause:
+        keyword: VALUES
+        bracketed:
+        - start_bracket: (
+        - expression:
+            numeric_literal: '1'
+        - comma: ','
+        - expression:
+            numeric_literal: '2'
+        - end_bracket: )
+    - upsert_clause:
+      - keyword: 'ON'
+      - keyword: CONFLICT
+      - conflict_target:
+          index_column_definition:
+            expression:
+              bracketed:
+                start_bracket: (
+                expression:
+                  column_reference:
+                    naked_identifier: id
+                end_bracket: )
+      - keyword: DO
+      - keyword: UPDATE
+      - keyword: SET
+      - naked_identifier: n
+      - comparison_operator:
+          raw_comparison_operator: '='
+      - expression:
+        - column_reference:
+          - naked_identifier: existing
+          - dot: .
+          - naked_identifier: n
+        - binary_operator: +
+        - column_reference:
+          - naked_identifier: excluded
+          - dot: .
+          - naked_identifier: n
+    - returning_clause:
+        keyword: RETURNING
+        expression:
+          column_reference:
+            naked_identifier: n
+- statement_terminator: ;
+- statement:
+    insert_statement:
+    - keyword: REPLACE
+    - keyword: INTO
+    - table_reference:
+        naked_identifier: t
+    - alias_expression:
+        alias_operator:
+          keyword: AS
+        quoted_identifier: '"target"'
+    - values_clause:
+        keyword: VALUES
+        bracketed:
+        - start_bracket: (
+        - expression:
+            numeric_literal: '1'
+        - comma: ','
+        - expression:
+            numeric_literal: '5'
+        - end_bracket: )
 - statement_terminator: ;
