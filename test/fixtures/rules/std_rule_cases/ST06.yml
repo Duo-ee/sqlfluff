@@ -217,6 +217,39 @@ test_fail_no_fix_implicit_column_references:
     FROM table_name
     GROUP BY 1, 2
 
+test_fail_no_fix_parenthesized_order_by_position:
+  # The same LIMIT would select a different row after swapping the targets.
+  fail_str: |
+    SELECT a + 1 AS x, b FROM t ORDER BY (1) LIMIT 1
+
+test_fail_no_fix_nested_group_by_position:
+  # Moving SUM(a) to position 2 would group by the aggregate.
+  fail_str: |
+    SELECT SUM(a), b FROM t GROUP BY ((2))
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_no_fix_signed_order_by_position:
+  fail_str: |
+    SELECT a + 1 AS x, b FROM t ORDER BY b, +1 DESC
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_no_fix_collated_order_by_position:
+  fail_str: |
+    SELECT LOWER(a) AS x, b FROM t ORDER BY (1) COLLATE NOCASE
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_fix_order_by_numeric_expression:
+  fail_str: |
+    SELECT a + 1 AS x, b FROM t ORDER BY (b + 1), ABS(2)
+  fix_str: |
+    SELECT b, a + 1 AS x FROM t ORDER BY (b + 1), ABS(2)
+
 test_pass_cte_used_in_set:
   pass_str: |
     WITH T1 AS (

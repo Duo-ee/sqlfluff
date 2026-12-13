@@ -431,6 +431,28 @@ class Rule_ST06(BaseRule):
 
         return None
 
+    @staticmethod
+    def _is_ordinal(segment: BaseSegment) -> bool:
+        """Check the whole sort or grouping key, not numbers inside calculations."""
+        while segment.is_type("expression", "bracketed"):
+            parts = [
+                child
+                for child in segment.segments
+                if child.is_code
+                and not child.is_type("start_bracket", "end_bracket", "sign_indicator")
+            ]
+            # SQLite still treats e.g. (1) COLLATE NOCASE as a column position.
+            if (
+                len(parts) == 3
+                and parts[1].raw_upper == "COLLATE"
+                and parts[2].is_type("collation_reference")
+            ):
+                parts = parts[:1]
+            if len(parts) != 1:
+                return False
+            segment = parts[0]
+        return segment.is_type("numeric_literal")
+
     @classmethod
     def _implicit_column_references(cls, segment: BaseSegment) -> Iterator[BaseSegment]:
         """Yield any implicit ORDER BY or GROUP BY column references.
@@ -441,7 +463,7 @@ class Rule_ST06(BaseRule):
         if not segment.is_type(*_ignore_types):  # Ignore Windowing clauses
             if segment.is_type("groupby_clause", "orderby_clause"):
                 for seg in segment.segments:
-                    if seg.is_type("numeric_literal"):
+                    if cls._is_ordinal(seg):
                         yield segment
             else:
                 for seg in segment.segments:
