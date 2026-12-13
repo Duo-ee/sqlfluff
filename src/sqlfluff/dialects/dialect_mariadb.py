@@ -95,6 +95,9 @@ mariadb_dialect.replace(
         "VERSIONING",
     ),
     TriggerOrReplaceGrammar=Sequence("OR", "REPLACE"),
+    TableLockTypeGrammar=mysql_dialect.get_grammar("TableLockTypeGrammar").copy(
+        insert=[Sequence("WRITE", "CONCURRENT")],
+    ),
     # Extend key-part lists (UNIQUE / PRIMARY KEY) with the MariaDB
     # application-time `WITHOUT OVERLAPS` modifier. The clause is optional, so
     # previously valid key lists parse identically.

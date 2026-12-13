@@ -1758,6 +1758,10 @@ mysql_dialect.add(
     TriggerOrReplaceGrammar=Nothing(),
     # A trailing LIMIT on GROUP_CONCAT; MariaDB only.
     AggregateLimitClauseGrammar=Nothing(),
+    TableLockTypeGrammar=OneOf(
+        Sequence("READ", Ref.keyword("LOCAL", optional=True)),
+        Sequence(Ref.keyword("LOW_PRIORITY", optional=True), "WRITE"),
+    ),
     # A trailing `WAIT n` / `NOWAIT` on LOCK TABLES; MariaDB only. Declared
     # here as a no-op so the shared grammar can reference it, and replaced by
     # WaitOptionSegment in dialect_mariadb.py.
@@ -4370,10 +4374,7 @@ class LockTablesStatementSegment(BaseSegment):
             Sequence(
                 Ref("TableReferenceSegment"),
                 Ref("AliasExpressionSegment", optional=True),
-                OneOf(
-                    Sequence("READ", Ref.keyword("LOCAL", optional=True)),
-                    Sequence(Ref.keyword("LOW_PRIORITY", optional=True), "WRITE"),
-                ),
+                Ref("TableLockTypeGrammar"),
             ),
         ),
         # MariaDB only: a no-op here, replaced by dialect_mariadb.py.

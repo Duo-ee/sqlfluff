@@ -3,7 +3,7 @@
 # computed by SQLFluff when running the tests. Please run
 # `python test/generate_parse_fixture_yml.py`  to generate them after adding or
 # altering SQL files.
-_hash: 9d438bb2cca00c6cdcddb51dc2bb6a1f410c4d49f27177ba5b99ea2af3d6b940
+_hash: 1c91a905e401d914932173342a1a77f257d5ff057763fc5cbf4040b3dbbcc82f
 file:
 - statement:
     lock_tables_statement:
@@ -41,6 +41,25 @@ file:
     - wait_option:
         keyword: WAIT
         numeric_literal: '5'
+- statement_terminator: ;
+- statement:
+    lock_tables_statement:
+    - keyword: LOCK
+    - keyword: TABLES
+    - table_reference:
+        naked_identifier: t1
+    - alias_expression:
+        alias_operator:
+          keyword: AS
+        naked_identifier: a
+    - keyword: WRITE
+    - keyword: CONCURRENT
+    - comma: ','
+    - table_reference:
+        naked_identifier: t2
+    - keyword: READ
+    - wait_option:
+        keyword: NOWAIT
 - statement_terminator: ;
 - statement:
     unlock_tables_statement:
