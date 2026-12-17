@@ -454,7 +454,9 @@ sqlite_dialect.replace(
         OneOf("GLOB", "REGEXP", "MATCH"),
     ),
     SingleIdentifierGrammar=OneOf(
-        Ref("NakedIdentifierSegment"),
+        # ORDER BY and GROUP BY try column references before numeric keys.
+        # A hex literal like 0x1 also matches the ANSI identifier pattern.
+        Ref("NakedIdentifierSegment", exclude=Ref("NumericLiteralSegment")),
         Ref("SingleQuotedIdentifierSegment"),
         Ref("QuotedIdentifierSegment"),
         Ref("BackQuotedIdentifierSegment"),
