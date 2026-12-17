@@ -442,12 +442,12 @@ class Rule_ST06(BaseRule):
                 and not child.is_type("start_bracket", "end_bracket", "sign_indicator")
             ]
             # SQLite still treats e.g. (1) COLLATE NOCASE as a column position.
-            if (
-                len(parts) == 3
-                and parts[1].raw_upper == "COLLATE"
-                and parts[2].is_type("collation_reference")
+            while (
+                len(parts) >= 3
+                and parts[-2].raw_upper == "COLLATE"
+                and parts[-1].is_type("collation_reference")
             ):
-                parts = parts[:1]
+                del parts[-2:]
             if len(parts) != 1:
                 return False
             segment = parts[0]

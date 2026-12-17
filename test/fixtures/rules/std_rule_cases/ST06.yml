@@ -244,6 +244,22 @@ test_fail_no_fix_collated_order_by_position:
     core:
       dialect: sqlite
 
+test_fail_no_fix_repeated_collation_on_position:
+  fail_str: |
+    SELECT a + 1 AS x, b FROM t ORDER BY 1 COLLATE NOCASE COLLATE BINARY LIMIT 1
+  configs:
+    core:
+      dialect: sqlite
+
+test_fail_fix_collated_calculation:
+  fail_str: |
+    SELECT a + 1 AS x, b FROM t ORDER BY (b + 1) COLLATE NOCASE
+  fix_str: |
+    SELECT b, a + 1 AS x FROM t ORDER BY (b + 1) COLLATE NOCASE
+  configs:
+    core:
+      dialect: sqlite
+
 test_fail_fix_order_by_numeric_expression:
   fail_str: |
     SELECT a + 1 AS x, b FROM t ORDER BY (b + 1), ABS(2)
