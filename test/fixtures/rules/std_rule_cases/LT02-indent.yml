@@ -3934,6 +3934,212 @@ test_pass_sparksql_pipe_aggregate_multiline:
     core:
       dialect: sparksql
 
+# Issue 7351: optional indent for CREATE VIEW / CTAS / GRANT / POLICY / COMMENT
+test_pass_create_view_unindented_default:
+  pass_str: |
+    CREATE VIEW v AS
+    SELECT
+        a
+    FROM t;
+  configs:
+    core:
+      dialect: postgres
+
+test_fail_create_view_indented_default:
+  fail_str: |
+    CREATE VIEW v AS
+        SELECT
+            a
+        FROM t;
+  fix_str: |
+    CREATE VIEW v AS
+    SELECT
+        a
+    FROM t;
+  configs:
+    core:
+      dialect: postgres
+
+test_pass_create_view_indented_as_queries:
+  pass_str: |
+    CREATE VIEW v AS
+        SELECT
+            a
+        FROM t;
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_as_queries: true
+
+test_fail_create_view_unindented_as_queries:
+  fail_str: |
+    CREATE VIEW v AS
+    SELECT
+        a
+    FROM t;
+  fix_str: |
+    CREATE VIEW v AS
+        SELECT
+            a
+        FROM t;
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_as_queries: true
+
+test_pass_ctas_indented_as_queries:
+  pass_str: |
+    CREATE TABLE t AS
+        SELECT
+            a
+        FROM u;
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_as_queries: true
+
+test_fail_ctas_unindented_as_queries:
+  fail_str: |
+    CREATE TABLE t AS
+    SELECT
+        a
+    FROM u;
+  fix_str: |
+    CREATE TABLE t AS
+        SELECT
+            a
+        FROM u;
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_as_queries: true
+
+test_pass_ansi_create_view_indented_as_queries:
+  pass_str: |
+    CREATE VIEW v AS
+        SELECT
+            a
+        FROM t;
+  configs:
+    indentation:
+      indented_as_queries: true
+
+test_pass_grant_privileges_indented:
+  pass_str: |
+    GRANT
+        SELECT,
+        INSERT
+    ON table_name
+    TO user_name;
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_grants: true
+
+test_fail_grant_privileges_unindented:
+  fail_str: |
+    GRANT
+    SELECT,
+    INSERT
+    ON table_name
+    TO user_name;
+  fix_str: |
+    GRANT
+        SELECT,
+        INSERT
+    ON table_name
+    TO user_name;
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_grants: true
+
+test_pass_create_policy_for_indented:
+  pass_str: |
+    CREATE POLICY conditional_select
+    ON table_name
+    FOR
+        SELECT
+    USING (
+        owner = current_user
+    );
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_policies: true
+
+test_fail_create_policy_for_unindented:
+  fail_str: |
+    CREATE POLICY conditional_select
+    ON table_name
+    FOR
+    SELECT
+    USING (
+        owner = current_user
+    );
+  fix_str: |
+    CREATE POLICY conditional_select
+    ON table_name
+    FOR
+        SELECT
+    USING (
+        owner = current_user
+    );
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_policies: true
+
+test_pass_comment_on_continued_strings_indented:
+  pass_str: |
+    COMMENT ON TABLE table_name IS
+        'first'
+        'second'
+        'third';
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_comments: true
+
+test_pass_comment_on_hanging_strings_with_implicit_indents:
+  # Keep the first literal on the IS line, like WHERE a / AND b.
+  pass_str: |
+    COMMENT ON TABLE table_name IS 'first'
+        'second'
+        'third';
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_comments: true
+      implicit_indents: allow
+
+test_fail_comment_on_continued_strings_unindented:
+  fail_str: |
+    COMMENT ON TABLE table_name IS
+    'first'
+    'second'
+    'third';
+  fix_str: |
+    COMMENT ON TABLE table_name IS
+        'first'
+        'second'
+        'third';
+  configs:
+    core:
+      dialect: postgres
+    indentation:
+      indented_comments: true
+
 test_fail_sparksql_pipe_extend_multiline_fix:
   fail_str: |
     FROM my_table

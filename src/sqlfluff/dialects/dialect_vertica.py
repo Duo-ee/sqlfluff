@@ -12,6 +12,7 @@ from sqlfluff.core.parser import (
     BracketedSegment,
     CodeSegment,
     CompositeComparisonOperatorSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -918,10 +919,12 @@ class CreateTableAsStatementSegment(BaseSegment):
             OneOf("LATEST", Ref("NumericLiteralSegment"), Ref("DatetimeUnitSegment")),
             optional=True,
         ),
+        Conditional(Indent, indented_as_queries=True),
         Ref(
             "SelectableGrammar",
             terminators=[Ref("SegmentedByClauseSegment"), Ref("OrderByClauseSegment")],
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("OrderByClauseSegment", optional=True),
         Ref("SegmentedByClauseSegment", optional=True),
     )

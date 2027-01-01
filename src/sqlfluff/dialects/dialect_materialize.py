@@ -10,7 +10,10 @@ from sqlfluff.core.parser import (
     BaseSegment,
     Bracketed,
     CodeSegment,
+    Conditional,
+    Dedent,
     Delimited,
+    Indent,
     KeywordSegment,
     Matchable,
     MultiStringParser,
@@ -498,7 +501,9 @@ class CreateMaterializedViewStatementSegment(BaseSegment):
                 ),
                 Ref("InCluster", optional=True),
                 "AS",
+                Conditional(Indent, indented_as_queries=True),
                 Anything(),
+                Conditional(Dedent, indented_as_queries=True),
             ),
             Sequence(
                 Ref("OrReplaceGrammar"),
@@ -513,7 +518,9 @@ class CreateMaterializedViewStatementSegment(BaseSegment):
                 ),
                 Ref("InCluster", optional=True),
                 "AS",
+                Conditional(Indent, indented_as_queries=True),
                 Anything(),
+                Conditional(Dedent, indented_as_queries=True),
             ),
         ),
     )
@@ -880,7 +887,9 @@ class CreateViewStatementSegment(BaseSegment):
             optional=True,
         ),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         Ref("SelectableGrammar"),
+        Conditional(Dedent, indented_as_queries=True),
     )
 
 

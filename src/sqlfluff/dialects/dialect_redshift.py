@@ -12,6 +12,7 @@ from sqlfluff.core.parser import (
     BaseSegment,
     Bracketed,
     CodeSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -1110,7 +1111,9 @@ class CreateTableAsStatementSegment(BaseSegment):
         Sequence("BACKUP", OneOf("YES", "NO"), optional=True),
         Ref("TableAttributeSegment", optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
     )
 
 
@@ -3231,7 +3234,9 @@ class CreateViewStatementSegment(BaseSegment):
         # Optional list of column names
         Ref("BracketedColumnReferenceListGrammar", optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithNoSchemaBindingClauseSegment", optional=True),
     )
 
@@ -3254,12 +3259,14 @@ class CreateMaterializedViewStatementSegment(
         Ref("TableAttributeSegment", optional=True),
         Sequence("AUTO", "REFRESH", OneOf("YES", "NO"), optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OneOf(
             OptionallyBracketed(Ref("SelectableGrammar")),
             OptionallyBracketed(Sequence("TABLE", Ref("TableReferenceSegment"))),
             Ref("ValuesClauseSegment"),
             OptionallyBracketed(Sequence("EXECUTE", Ref("FunctionSegment"))),
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithDataClauseSegment", optional=True),
     )
 

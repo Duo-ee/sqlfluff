@@ -14,6 +14,7 @@ from sqlfluff.core.parser import (
     Bracketed,
     CodeSegment,
     CommentSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -6973,7 +6974,9 @@ class CreateTableStatementSegment(ansi.CreateTableStatementSegment):
                 Sequence(
                     Ref("DynamicTableOptionsSegment", optional=True),
                     "AS",
+                    Conditional(Indent, indented_as_queries=True),
                     OptionallyBracketed(Ref("SelectableGrammar")),
+                    Conditional(Dedent, indented_as_queries=True),
                 ),
                 # Dynamic tables may define their refresh with a DML statement
                 # instead of a query.
@@ -8311,7 +8314,9 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
             Ref("DataMetricScheduleGrammar"),
         ),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
     )
 
 
