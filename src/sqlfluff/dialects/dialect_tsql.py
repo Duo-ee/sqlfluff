@@ -16,6 +16,7 @@ from sqlfluff.core.parser import (
     CompositeBinaryOperatorSegment,
     CompositeComparisonOperatorSegment,
     Conditional,
+    ConfigEnabled,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -4604,6 +4605,30 @@ class NextValueSequenceSegment(BaseSegment):
     )
 
 
+# IF/WHILE bodies. By default the body is indented, including BEGIN/END.
+# With indented_begin_end = False, BEGIN/END, TRY/CATCH and ATOMIC blocks
+# align with the parent keyword, like braces in C-style languages. A
+# single-statement body stays indented.
+TsqlConditionalBodyGrammar = OneOf(
+    ConfigEnabled(
+        Sequence(
+            OneOf(
+                Ref("BeginEndSegment"),
+                Ref("AtomicBeginEndSegment"),
+                Ref("TryCatchSegment"),
+            ),
+            Ref("DelimiterGrammar", optional=True),
+        ),
+        indented_begin_end=False,
+    ),
+    Sequence(
+        Indent,
+        Ref("StatementAndDelimiterGrammar"),
+        Dedent,
+    ),
+)
+
+
 class IfExpressionStatement(BaseSegment):
     """IF-ELSE statement.
 
@@ -4614,24 +4639,18 @@ class IfExpressionStatement(BaseSegment):
 
     match_grammar = Sequence(
         Ref("IfClauseSegment"),
-        Indent,
-        Ref("StatementAndDelimiterGrammar"),
-        Dedent,
+        TsqlConditionalBodyGrammar,
         AnyNumberOf(
             # ELSE IF included explicitly to allow for correct indentation
             Sequence(
                 "ELSE",
                 Ref("IfClauseSegment"),
-                Indent,
-                Ref("StatementAndDelimiterGrammar"),
-                Dedent,
+                TsqlConditionalBodyGrammar,
             ),
         ),
         Sequence(
             "ELSE",
-            Indent,
-            Ref("StatementAndDelimiterGrammar"),
-            Dedent,
+            TsqlConditionalBodyGrammar,
             optional=True,
         ),
     )
@@ -4661,9 +4680,7 @@ class WhileExpressionStatement(BaseSegment):
     match_grammar = Sequence(
         "WHILE",
         Ref("ExpressionSegment"),
-        Indent,
-        Ref("StatementAndDelimiterGrammar"),
-        Dedent,
+        TsqlConditionalBodyGrammar,
     )
 
 
