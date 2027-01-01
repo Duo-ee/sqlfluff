@@ -10,10 +10,24 @@ from sqlfluff.core.parser import (
     StringParser,
 )
 from sqlfluff.core.parser.client_commands import ClientCommandRules
-from sqlfluff.core.parser.grammar.base import BaseGrammar, Nothing
-from sqlfluff.core.parser.lexer import LexerType
+from sqlfluff.core.parser.grammar.base import BaseGrammar, Nothing, Ref
+from sqlfluff.core.parser.lexer import LexerType, StringLexer
 from sqlfluff.core.parser.matchable import Matchable
+from sqlfluff.core.parser.parsers import BaseParser
+from sqlfluff.core.parser.segments.meta import (
+    Dedent,
+    EndOfFile,
+    Indent,
+    TemplateLoop,
+    TemplateSegment,
+)
 from sqlfluff.core.parser.types import BracketPairTuple, DialectElementType
+
+# Meta types inserted around the parse tree rather than declared in a dialect
+# grammar. Layout config can still target them (for example `placeholder`).
+_META_LAYOUT_TYPES = frozenset(
+    cls.type for cls in (EndOfFile, Indent, Dedent, TemplateLoop, TemplateSegment)
+)
 
 
 class Dialect:
@@ -49,6 +63,7 @@ class Dialect:
         # Attributes for documentation
         self.formatted_name: str = formatted_name or name
         self.docstring = docstring or f"The dialect for {self.formatted_name}."
+        self._layout_types: Optional[frozenset[str]] = None
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<Dialect: {self.name}>"
@@ -370,6 +385,7 @@ class Dialect:
                 buff.append(elem)
         # Overwrite with the buffer once we're done
         self.lexer_matchers = buff
+        self._layout_types = None
 
     def insert_lexer_matchers(self, lexer_patch: list[LexerType], before: str) -> None:
         """Insert new records into an existing lexer struct.
@@ -397,6 +413,86 @@ class Dialect:
             )
         # Overwrite with the buffer once we're done
         self.lexer_matchers = buff
+        self._layout_types = None
+
+    def layout_types(self) -> frozenset[str]:
+        """Return segment types that layout config can target in this dialect.
+
+        Layout sections are keyed by the `type` (and inherited class types) of
+        parse-tree segments. The set is collected from this dialect's lexer and
+        grammar so config can reject names that cannot match anything.
+        """
+        if self._layout_types is not None:
+            return self._layout_types
+
+        types: set[str] = set(_META_LAYOUT_TYPES)
+        seen: set[int] = set()
+
+        def add_lexer(matcher: Optional[StringLexer]) -> None:
+            if matcher is None or id(matcher) in seen:
+                return
+            seen.add(id(matcher))
+            types.add(matcher.name)
+            types.update(matcher.segment_class._class_types)
+            segment_kwargs = matcher.segment_kwargs or {}
+            type_override = segment_kwargs.get("type")
+            if isinstance(type_override, str):
+                types.add(type_override)
+            instance_types = segment_kwargs.get("instance_types")
+            if instance_types:
+                types.update(instance_types)
+            add_lexer(matcher.subdivider)
+            add_lexer(matcher.trim_post_subdivide)
+
+        def walk(elem: Any) -> None:
+            if elem is None or id(elem) in seen:
+                return
+            seen.add(id(elem))
+            if isinstance(elem, type) and issubclass(elem, BaseSegment):
+                types.update(elem._class_types)
+                types.add(elem.type)
+                walk(getattr(elem, "match_grammar", None))
+                return
+            if isinstance(elem, BaseParser):
+                types.update(elem._instance_types)
+                types.update(elem.raw_class._class_types)
+                types.add(elem.raw_class.type)
+                return
+            if isinstance(elem, Ref):
+                # Look the reference up directly. `ref()` raises (and clears
+                # traceback printing) for keywords this dialect does not define.
+                target = self._library.get(elem._ref)
+                if target:
+                    walk(target)
+                if elem.exclude is not None:
+                    walk(elem.exclude)
+                for terminator in elem.terminators:
+                    walk(terminator)
+                return
+            if isinstance(elem, BaseGrammar):
+                for child in elem._elements:
+                    walk(child)
+                for terminator in elem.terminators:
+                    walk(terminator)
+                exclude = getattr(elem, "exclude", None)
+                if exclude is not None:
+                    walk(exclude)
+                delimiter = getattr(elem, "delimiter", None)
+                if delimiter is not None:
+                    walk(delimiter)
+                walk(getattr(elem, "start_bracket", None))
+                walk(getattr(elem, "end_bracket", None))
+                return
+            if isinstance(elem, StringLexer):  # pragma: no cover
+                add_lexer(elem)
+
+        for matcher in self.get_lexer_matchers():
+            add_lexer(matcher)
+        for elem in self._library.values():
+            walk(elem)
+
+        self._layout_types = frozenset(types)
+        return self._layout_types
 
     def get_root_segment(self) -> Union[type[BaseSegment], Matchable]:
         """Get the root segment of the dialect."""

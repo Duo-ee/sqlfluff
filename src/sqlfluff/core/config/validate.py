@@ -26,11 +26,10 @@ def _validate_layout_config(config: ConfigMappingType, logging_reference: str) -
     We check for valid key values and for the depth of the
     structure.
 
-    NOTE: For now we don't check that the "type" is a valid one
-    to reference, or that the values are valid. For the values,
-    these are likely to be rejected by the layout routines at
-    runtime. The last risk area is validating that the type is
-    a valid one, but that should be handled by the same as the above.
+    NOTE: This only checks the structure of the layout section. Whether a
+    type exists is dialect-specific, so that check happens later once the
+    dialect is known. Layout *values* are still left to the layout routines
+    at runtime.
     """
     layout_section = config.get("layout", {})
     if not layout_section:

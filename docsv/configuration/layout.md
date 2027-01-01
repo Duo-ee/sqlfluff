@@ -933,6 +933,11 @@ $ sqlfluff parse query.sql --dialect ansi
 The labels in the parse tree, such as `select_clause`, `comma`
 and `from_clause`, are the segment types to use in
 `[sqlfluff:layout:type:<type>]` section headings.
+
+If a config file names a layout type that the selected dialect does
+not define, SQLFluff raises an error rather than ignoring the section.
+Default layout types from SQLFluff's own configuration are still
+accepted, even when a given dialect never produces them.
 :::
 
 Within these configurable sections there are a few key elements which are
