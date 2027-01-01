@@ -1,0 +1,141 @@
+rule: BQ03
+
+test_pass_default_config_is_noop:
+  pass_str: |
+    SELECT
+        WITH(
+            id AS CONCAT(FORMAT_DATE('%m-%d', sale_date), id),
+            id
+        ) AS new_id
+    FROM t_sales;
+  configs:
+    core:
+      dialect: bigquery
+
+test_fail_variable_reuses_referenced_column:
+  fail_str: |
+    SELECT
+        WITH(
+            id AS CONCAT(FORMAT_DATE('%m-%d', sale_date), id),
+            id
+        ) AS new_id
+    FROM t_sales;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_fail_variable_reuses_qualified_column:
+  fail_str: |
+    SELECT WITH(id AS 1, id) AS new_id
+    FROM t_sales AS t
+    WHERE t.id > 0;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_fail_duplicate_variable_names:
+  fail_str: |
+    SELECT WITH(a AS 1, a AS 2, a) AS x;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_fail_duplicate_variable_names_ignore_case:
+  fail_str: |
+    SELECT WITH(a AS 1, A AS 2, a) AS x;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_pass_unique_variable_names:
+  pass_str: |
+    SELECT
+        WITH(
+            sale_id AS CONCAT(FORMAT_DATE('%m-%d', sale_date), id),
+            sale_id
+        ) AS new_id
+    FROM t_sales;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_pass_select_star_does_not_reveal_columns:
+  # SQLFluff has no catalog, so SELECT * cannot prove that `id` is a column.
+  pass_str: |
+    SELECT WITH(id AS 1, id) AS new_id
+    FROM t_sales;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_pass_variable_used_in_subquery:
+  pass_str: |
+    SELECT WITH(s AS STRUCT(1 AS f), (SELECT s.f FROM t)) AS z;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_fail_variable_reuses_column_from_subquery:
+  fail_str: |
+    SELECT WITH(id AS (SELECT id FROM t_sales), id) AS new_id;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_pass_struct_field_is_not_a_table_column:
+  pass_str: |
+    SELECT WITH(s AS STRUCT(1 AS f), total AS s.f, total) AS z;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_pass_cte_is_not_a_with_expression:
+  pass_str: |
+    WITH a AS (
+        SELECT 1 AS x
+    )
+    SELECT *
+    FROM a;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
+
+test_pass_other_dialect:
+  pass_str: |
+    WITH t AS (SELECT 1 AS x) SELECT * FROM t;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      bigquery.ambiguous_with_variables:
+        prevent_ambiguous_variable_names: true
