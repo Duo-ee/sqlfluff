@@ -153,6 +153,19 @@ my_variable = 1
 dbt run --vars '{"my_variable": 1}'
 ```
 
+dbt CLI flags such as `--full-refresh` can be set in the same way. This
+lets SQLFluff compile and lint the SQL that dbt would generate for that
+flag, for example a `{% if flags.FULL_REFRESH %}` branch:
+
+```ini
+[sqlfluff:templater:dbt:flags]
+full_refresh = true
+```
+
+```bash
+sqlfluff lint models/path --config full/refresh/config/path
+```
+
 ## Known Caveats
 
 - To use the dbt templater, you must set `templater = dbt` in the `.sqlfluff`

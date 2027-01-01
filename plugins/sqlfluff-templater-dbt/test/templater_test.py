@@ -981,6 +981,44 @@ def test__context_in_env_is_loaded(
     assert str(var_value) in processed.templated_str
 
 
+def test__flags_config_must_be_mapping(dbt_templater, dbt_fluff_config):
+    """A non-mapping flags value should raise a user error."""
+    config_dict = deepcopy(dbt_fluff_config)
+    config_dict["templater"]["dbt"]["flags"] = "full_refresh"
+    dbt_templater.sqlfluff_config = FluffConfig(config_dict)
+
+    with pytest.raises(SQLFluffUserError, match="flags must be a mapping"):
+        dbt_templater._get_dbt_flags()
+
+
+@pytest.mark.parametrize(
+    ("flag_value", "expected"),
+    [
+        (True, "full_refresh"),
+        (False, "incremental"),
+    ],
+)
+def test__flags_full_refresh_changes_compiled_sql(
+    project_dir,
+    dbt_templater,
+    dbt_fluff_config,
+    flag_value,
+    expected,
+):
+    """`flags.FULL_REFRESH` branches should compile from templater config."""
+    config_dict = deepcopy(dbt_fluff_config)
+    config_dict["templater"]["dbt"]["flags"] = {"full_refresh": flag_value}
+    config = FluffConfig(config_dict)
+
+    path = Path(project_dir) / "models/flags_full_refresh.sql"
+    processed, violations = dbt_templater.process(
+        in_str=path.read_text(), fname=str(path), config=config
+    )
+
+    assert violations == []
+    assert expected in processed.templated_str
+
+
 def test__dbt_log_supression(dbt_project_folder):
     """Test that when we try and parse in JSON format we get JSON.
 
