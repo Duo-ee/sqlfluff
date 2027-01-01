@@ -1061,7 +1061,9 @@ sparksql_dialect.add(
         # Create AS syntax:
         Sequence(
             Ref.keyword("AS", optional=True),
+            Conditional(Indent, indented_as_queries=True),
             OptionallyBracketed(Ref("SelectableGrammar")),
+            Conditional(Dedent, indented_as_queries=True),
             optional=True,
         ),
     ),
@@ -1943,7 +1945,13 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
         Ref("CommentGrammar", optional=True),
         Ref("TablePropertiesGrammar", optional=True),
         Ref("CreateViewClausesGrammar", optional=True),
-        Sequence("AS", OptionallyBracketed(Ref("SelectableGrammar")), optional=True),
+        Sequence(
+            "AS",
+            Conditional(Indent, indented_as_queries=True),
+            OptionallyBracketed(Ref("SelectableGrammar")),
+            Conditional(Dedent, indented_as_queries=True),
+            optional=True,
+        ),
         Ref("WithNoSchemaBindingClauseSegment", optional=True),
     )
 

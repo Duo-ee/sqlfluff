@@ -14,6 +14,7 @@ from sqlfluff.core.parser import (
     Bracketed,
     CodeSegment,
     CommentSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -1474,11 +1475,13 @@ class CreateViewStatementSegment(BaseSegment):
             Sequence(_column_list, optional=True),
             _view_clauses,
             "AS",
+            Conditional(Indent, indented_as_queries=True),
             OneOf(
                 OptionallyBracketed(Ref("SelectableGrammar")),
                 # YAML metric view definition: $$ yaml_string $$
                 Ref("DollarQuotedUDFBody"),
             ),
+            Conditional(Dedent, indented_as_queries=True),
         ),
         # The temporary view backed by a data source. Unlike the query-backed
         # production, TEMPORARY is not bracketed here and there is no AS, so
@@ -1648,7 +1651,9 @@ class CreateMaterializedViewStatementSegment(BaseSegment):
         ),
         _view_clauses,
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
     )
 
 

@@ -5275,7 +5275,9 @@ class CreateViewStatementSegment(BaseSegment):
             optional=True,
         ),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
         Sequence("WITH", "CHECK", "OPTION", optional=True),
     )
 
@@ -5997,7 +5999,9 @@ class CreateTableStatementSegment(BaseSegment):
             # Create AS syntax:
             Sequence(
                 "AS",
+                Conditional(Indent, indented_as_queries=True),
                 OptionallyBracketed(Ref("SelectableGrammar")),
+                Conditional(Dedent, indented_as_queries=True),
             ),
             # Create like syntax
             Sequence("LIKE", Ref("TableReferenceSegment")),

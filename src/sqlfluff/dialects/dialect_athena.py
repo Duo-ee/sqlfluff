@@ -9,6 +9,7 @@ from sqlfluff.core.parser import (
     BaseSegment,
     Bracketed,
     CodeSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -599,9 +600,11 @@ class CreateTableStatementSegment(BaseSegment):
             Sequence(
                 Sequence("WITH", Ref("BracketedCTASPropertyGrammar"), optional=True),
                 "AS",
+                Conditional(Indent, indented_as_queries=True),
                 OptionallyBracketed(
                     Ref("SelectableGrammar"),
                 ),
+                Conditional(Dedent, indented_as_queries=True),
                 Sequence("WITH", "NO", "DATA", optional=True),
             ),
         ),

@@ -11,6 +11,7 @@ from sqlfluff.core.parser import (
     Bracketed,
     CodeSegment,
     CommentSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -480,7 +481,9 @@ class DeclareGlobalTempTableSegment(BaseSegment):
             # Create AS syntax:
             Sequence(
                 "AS",
+                Conditional(Indent, indented_as_queries=True),
                 OptionallyBracketed(Ref("SelectableGrammar")),
+                Conditional(Dedent, indented_as_queries=True),
                 Ref("WithDataClauseSegment"),
                 Ref("CopyOptionsSegment", optional=True),
             ),

@@ -16,6 +16,7 @@ from sqlfluff.core.parser import (
     CodeSegment,
     CommentSegment,
     CompositeComparisonOperatorSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -954,7 +955,9 @@ class CreateTableStatementSegment(ansi.CreateTableStatementSegment):
             # Create AS syntax:
             Sequence(
                 Ref.keyword("AS", optional=True),
+                Conditional(Indent, indented_as_queries=True),
                 OptionallyBracketed(Ref("SelectableGrammar")),
+                Conditional(Dedent, indented_as_queries=True),
             ),
             # Create like syntax
             Sequence("LIKE", Ref("TableReferenceSegment")),
@@ -3048,7 +3051,9 @@ class AlterViewStatementSegment(BaseSegment):
         Ref("TableReferenceSegment"),
         Ref("BracketedColumnReferenceListGrammar", optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithCheckOptionSegment", optional=True),
     )
 
@@ -3076,7 +3081,9 @@ class CreateViewStatementSegment(BaseSegment):
         Ref("TableReferenceSegment"),
         Ref("BracketedColumnReferenceListGrammar", optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithCheckOptionSegment", optional=True),
     )
 

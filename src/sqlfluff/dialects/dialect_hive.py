@@ -7,6 +7,7 @@ from sqlfluff.core.parser import (
     Bracketed,
     CodeSegment,
     CompositeComparisonOperatorSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -555,7 +556,9 @@ class CreateTableStatementSegment(BaseSegment):
                 Ref("CommentGrammar", optional=True),
                 Sequence(
                     "AS",
+                    Conditional(Indent, indented_as_queries=True),
                     OptionallyBracketed(Ref("SelectableGrammar")),
+                    Conditional(Dedent, indented_as_queries=True),
                     optional=True,
                 ),
             ),

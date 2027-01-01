@@ -12,6 +12,7 @@ from sqlfluff.core.parser import (
     CodeSegment,
     CommentSegment,
     CompositeComparisonOperatorSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -3515,11 +3516,13 @@ class CreateTableAsStatementSegment(BaseSegment):
             Sequence("TABLESPACE", Ref("TablespaceReferenceSegment"), optional=True),
         ),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OneOf(
             OptionallyBracketed(Ref("SelectableGrammar")),
             Ref("ValuesClauseSegment"),
             OptionallyBracketed(Sequence("EXECUTE", Ref("FunctionSegment"))),
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithDataClauseSegment", optional=True),
     )
 
@@ -4167,11 +4170,13 @@ class CreateMaterializedViewStatementSegment(BaseSegment):
         Sequence("WITH", Ref("RelationOptionsSegment"), optional=True),
         Sequence("TABLESPACE", Ref("TablespaceReferenceSegment"), optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OneOf(
             OptionallyBracketed(Ref("SelectableGrammar")),
             Ref("ValuesClauseSegment"),
             OptionallyBracketed(Sequence("EXECUTE", Ref("FunctionSegment"))),
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithDataClauseSegment", optional=True),
     )
 
@@ -4402,10 +4407,12 @@ class CreateViewStatementSegment(BaseSegment):
         Ref("BracketedColumnReferenceListGrammar", optional=True),
         Sequence("WITH", Ref("RelationOptionsSegment"), optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OneOf(
             OptionallyBracketed(Ref("SelectableGrammar")),
             Ref("ValuesClauseSegment"),
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithCheckOptionSegment", optional=True),
     )
 
@@ -5692,7 +5699,18 @@ class CommentOnStatementSegment(BaseSegment):
                     ),
                 ),
             ),
-            Sequence("IS", OneOf(Ref("QuotedLiteralSegment"), "NULL")),
+            Sequence(
+                "IS",
+                OneOf(
+                    Sequence(
+                        Conditional(ImplicitIndent, indented_comments=True),
+                        Ref("QuotedLiteralSegment"),
+                        AnyNumberOf(Ref("QuotedLiteralSegment")),
+                        Conditional(Dedent, indented_comments=True),
+                    ),
+                    "NULL",
+                ),
+            ),
         ),
     )
 
@@ -7008,7 +7026,11 @@ class CreatePolicyStatementSegment(BaseSegment):
         Ref("TableReferenceSegment"),
         Sequence("AS", OneOf("PERMISSIVE", "RESTRICTIVE"), optional=True),
         Sequence(
-            "FOR", OneOf("ALL", "SELECT", "INSERT", "UPDATE", "DELETE"), optional=True
+            "FOR",
+            Conditional(Indent, indented_policies=True),
+            OneOf("ALL", "SELECT", "INSERT", "UPDATE", "DELETE"),
+            Conditional(Dedent, indented_policies=True),
+            optional=True,
         ),
         Sequence(
             "TO",

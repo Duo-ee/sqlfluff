@@ -2235,10 +2235,12 @@ class CreateViewStatementSegment(BaseSegment):
         _definer_clause,
         _sql_security_clause,
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         Ref(
             "SelectableGrammar",
             terminators=[Sequence("COMMENT", Ref("QuotedLiteralSegment"))],
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("CommentClauseSegment", optional=True),
         Ref("TableEndClauseSegment", optional=True),
     )
@@ -2348,10 +2350,12 @@ class CreateMaterializedViewStatementSegment(BaseSegment):
         _definer_clause,
         _sql_security_clause,
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         Ref(
             "SelectableGrammar",
             terminators=[Sequence("COMMENT", Ref("QuotedLiteralSegment"))],
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("CommentClauseSegment", optional=True),
         Ref("TableEndClauseSegment", optional=True),
     )

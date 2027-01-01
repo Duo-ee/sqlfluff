@@ -3387,7 +3387,9 @@ class CreateTableStatementSegment(BaseSegment):
             # Create AS syntax:
             Sequence(
                 "AS",
+                Conditional(Indent, indented_as_queries=True),
                 OptionallyBracketed(Ref("SelectableGrammar")),
+                Conditional(Dedent, indented_as_queries=True),
             ),
             # Create like syntax
             Sequence("LIKE", Ref("TableReferenceSegment")),
@@ -3531,7 +3533,9 @@ class CreateViewStatementSegment(BaseSegment):
         # Optional list of column names
         Ref("BracketedColumnReferenceListGrammar", optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("WithNoSchemaBindingClauseSegment", optional=True),
     )
 
@@ -3768,9 +3772,13 @@ class AccessPermissionsSegment(BaseSegment):
     """An set of access permissions."""
 
     type = "access_permissions"
-    match_grammar: Matchable = Delimited(
-        Ref("AccessPermissionSegment"),
-        terminators=["ON"],
+    match_grammar: Matchable = Sequence(
+        Conditional(Indent, indented_grants=True),
+        Delimited(
+            Ref("AccessPermissionSegment"),
+            terminators=["ON"],
+        ),
+        Conditional(Dedent, indented_grants=True),
     )
 
 

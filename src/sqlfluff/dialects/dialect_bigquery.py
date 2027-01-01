@@ -16,6 +16,7 @@ from sqlfluff.core.parser import (
     Bracketed,
     BracketedSegment,
     CodeSegment,
+    Conditional,
     Dedent,
     Delimited,
     IdentifierSegment,
@@ -2529,7 +2530,9 @@ class CreateTableStatementSegment(ansi.CreateTableStatementSegment):
         # Create AS syntax:
         Sequence(
             "AS",
+            Conditional(Indent, indented_as_queries=True),
             OptionallyBracketed(Ref("SelectableGrammar")),
+            Conditional(Dedent, indented_as_queries=True),
             optional=True,
         ),
     )
@@ -2810,7 +2813,9 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
         ),
         Ref("OptionsSegment", optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
     )
 
 
@@ -2866,7 +2871,9 @@ class CreateMaterializedViewStatementSegment(BaseSegment):
         Ref("ClusterBySegment", optional=True),
         Ref("OptionsSegment", optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(Ref("SelectableGrammar")),
+        Conditional(Dedent, indented_as_queries=True),
     )
 
 

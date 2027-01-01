@@ -2481,6 +2481,7 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
         Ref("BracketedColumnReferenceListGrammar", optional=True),
         Sequence("BEQUEATH", OneOf("CURRENT_USER", "DEFINER"), optional=True),
         "AS",
+        Conditional(Indent, indented_as_queries=True),
         OptionallyBracketed(
             Ref("SelectableGrammar"),
             # NOTE: The SQL*Plus `/` delimiter only terminates a statement when
@@ -2494,6 +2495,7 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
                 Ref("SubqueryRestrictionClauseSegment"),
             ],
         ),
+        Conditional(Dedent, indented_as_queries=True),
         Ref("SubqueryRestrictionClauseSegment", optional=True),
         Ref("WithNoSchemaBindingClauseSegment", optional=True),
     )
@@ -2613,7 +2615,9 @@ class CreateTableStatementSegment(BaseSegment):
                 Ref("OracleIlmClauseSegment", optional=True),
                 _partitioning,
                 "AS",
+                Conditional(Indent, indented_as_queries=True),
                 OptionallyBracketed(Ref("SelectableGrammar")),
+                Conditional(Dedent, indented_as_queries=True),
             ),
             # Create like syntax
             Sequence("LIKE", Ref("TableReferenceSegment")),
@@ -5453,19 +5457,23 @@ class AccessPermissionSegment(ansi.AccessPermissionSegment):
 class AccessPermissionsSegment(ansi.AccessPermissionsSegment):
     """An access permission set."""
 
-    match_grammar: Matchable = Delimited(
-        Sequence(
-            Ref("AccessPermissionSegment"),
-            OneOf("ANY", "PUBLIC", optional=True),
-            Ref("AccessObjectSegment", optional=True),
+    match_grammar: Matchable = Sequence(
+        Conditional(Indent, indented_grants=True),
+        Delimited(
+            Sequence(
+                Ref("AccessPermissionSegment"),
+                OneOf("ANY", "PUBLIC", optional=True),
+                Ref("AccessObjectSegment", optional=True),
+            ),
+            Ref("RoleReferenceSegment"),
+            Sequence(
+                Ref("AccessPermissionSegment"),
+                OneOf("ANY", "PUBLIC", optional=True),
+                Ref("AccessObjectSegment", optional=True),
+                Bracketed(Delimited(Ref("ColumnReferenceSegment")), optional=True),
+            ),
         ),
-        Ref("RoleReferenceSegment"),
-        Sequence(
-            Ref("AccessPermissionSegment"),
-            OneOf("ANY", "PUBLIC", optional=True),
-            Ref("AccessObjectSegment", optional=True),
-            Bracketed(Delimited(Ref("ColumnReferenceSegment")), optional=True),
-        ),
+        Conditional(Dedent, indented_grants=True),
     )
 
 

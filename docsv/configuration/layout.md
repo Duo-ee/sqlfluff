@@ -830,6 +830,22 @@ JOIN
       ON condition1
 ```
 
+There is also a similar `indented_as_queries` config (defaulted to
+`False`) which can be set to `True` to indent the query after
+`AS` in `CREATE VIEW`, `CREATE MATERIALIZED VIEW` and
+`CREATE TABLE ... AS`:
+
+```sql
+CREATE VIEW my_view AS
+    SELECT 1 AS a
+```
+
+`indented_grants` (default `False`) indents the privilege list after
+`GRANT`. `indented_policies` (default `False`) indents the
+command after `CREATE POLICY ... FOR`. `indented_comments` (default
+`False`) indents string literals in `COMMENT ON`. Combined with
+`implicit_indents = allow`, the first literal can stay on the `IS` line.
+
 There is also a similar `indented_ctes` config (defaulted to
 `False`) which can be set to `True` to enforce CTEs to be
 indented within the `WITH` clause:
