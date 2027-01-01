@@ -1,0 +1,280 @@
+# YML test files are auto-generated from SQL files and should not be edited by
+# hand. To help enforce this, the "hash" field in the file must match a hash
+# computed by SQLFluff when running the tests. Please run
+# `python test/generate_parse_fixture_yml.py`  to generate them after adding or
+# altering SQL files.
+_hash: 799ba2d41c1b24ad4e854afbe4d5b89f2d0d8bc4403ce58047960891a4680a0c
+file:
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_with_default
+    - bracketed:
+        start_bracket: (
+        column_definition:
+          naked_identifier: c
+          data_type:
+            data_type_identifier: INT
+          column_constraint_segment:
+          - keyword: WITH
+          - keyword: DEFAULT
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_with_default_value
+    - bracketed:
+        start_bracket: (
+        column_definition:
+        - naked_identifier: c
+        - data_type:
+            data_type_identifier: INT
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+        - column_constraint_segment:
+          - keyword: WITH
+          - keyword: DEFAULT
+          - expression:
+              numeric_literal: '0'
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_default_timestamp
+    - bracketed:
+        start_bracket: (
+        column_definition:
+          naked_identifier: date_added
+          data_type:
+            keyword: TIMESTAMP
+          column_constraint_segment:
+          - keyword: WITH
+          - keyword: DEFAULT
+          - expression:
+              bare_function:
+              - keyword: CURRENT
+              - keyword: TIMESTAMP
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_hidden
+    - bracketed:
+        start_bracket: (
+        column_definition:
+          naked_identifier: c
+          data_type:
+            data_type_identifier: INT
+          column_constraint_segment:
+          - keyword: IMPLICITLY
+          - keyword: HIDDEN
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_not_hidden
+    - bracketed:
+        start_bracket: (
+        column_definition:
+          naked_identifier: c
+          data_type:
+            data_type_identifier: INT
+          column_constraint_segment:
+          - keyword: NOT
+          - keyword: HIDDEN
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_lob
+    - bracketed:
+        start_bracket: (
+        column_definition:
+        - naked_identifier: c
+        - data_type:
+            data_type_identifier: CLOB
+        - bracketed:
+            start_bracket: (
+            word: 1M
+            end_bracket: )
+        - column_constraint_segment:
+            keyword: LOGGED
+        - column_constraint_segment:
+            keyword: COMPACT
+        - column_constraint_segment:
+          - keyword: INLINE
+          - keyword: LENGTH
+          - numeric_literal: '100'
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_lob_not_logged
+    - bracketed:
+        start_bracket: (
+        column_definition:
+        - naked_identifier: c
+        - data_type:
+            data_type_identifier: BLOB
+        - bracketed:
+            start_bracket: (
+            word: 1M
+            end_bracket: )
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: LOGGED
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: COMPACT
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_check_attrs
+    - bracketed:
+        start_bracket: (
+        column_definition:
+        - naked_identifier: c
+        - data_type:
+            data_type_identifier: INT
+        - column_constraint_segment:
+          - keyword: CONSTRAINT
+          - object_reference:
+              naked_identifier: c1
+          - keyword: CHECK
+          - bracketed:
+              start_bracket: (
+              expression:
+                column_reference:
+                  naked_identifier: c
+                comparison_operator:
+                  raw_comparison_operator: '>'
+                numeric_literal: '0'
+              end_bracket: )
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: ENFORCED
+        - column_constraint_segment:
+          - keyword: ENABLE
+          - keyword: QUERY
+          - keyword: OPTIMIZATION
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_pk_not_enforced
+    - bracketed:
+        start_bracket: (
+        column_definition:
+        - naked_identifier: c
+        - data_type:
+            data_type_identifier: INT
+        - column_constraint_segment:
+          - keyword: PRIMARY
+          - keyword: KEY
+        - column_constraint_segment:
+          - keyword: NOT
+          - keyword: ENFORCED
+        end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_period
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+          naked_identifier: s
+          data_type:
+            data_type_identifier: DATE
+          column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - comma: ','
+      - column_definition:
+          naked_identifier: e
+          data_type:
+            data_type_identifier: DATE
+          column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - comma: ','
+      - keyword: PERIOD
+      - period_definition:
+          keyword: BUSINESS_TIME
+          bracketed:
+          - start_bracket: (
+          - column_reference:
+              naked_identifier: s
+          - comma: ','
+          - column_reference:
+              naked_identifier: e
+          - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;
+- statement:
+    create_table_statement:
+    - keyword: CREATE
+    - keyword: TABLE
+    - table_reference:
+        naked_identifier: t_system_period
+    - bracketed:
+      - start_bracket: (
+      - column_definition:
+          naked_identifier: s
+          data_type:
+            keyword: TIMESTAMP
+          column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - comma: ','
+      - column_definition:
+          naked_identifier: e
+          data_type:
+            keyword: TIMESTAMP
+          column_constraint_segment:
+          - keyword: NOT
+          - keyword: 'NULL'
+      - comma: ','
+      - keyword: PERIOD
+      - period_definition:
+          keyword: SYSTEM_TIME
+          bracketed:
+          - start_bracket: (
+          - column_reference:
+              naked_identifier: s
+          - comma: ','
+          - column_reference:
+              naked_identifier: e
+          - end_bracket: )
+      - end_bracket: )
+- statement_terminator: ;

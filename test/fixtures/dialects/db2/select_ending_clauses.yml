@@ -3,7 +3,7 @@
 # computed by SQLFluff when running the tests. Please run
 # `python test/generate_parse_fixture_yml.py`  to generate them after adding or
 # altering SQL files.
-_hash: 94684a85012b1a02a604166f41ddf4b8b356cf22f494ac33716056618cbf96d8
+_hash: f26714c0faff2237006ba8ff82691e38596c14f9ebf899cdd46dc9976e2d9fe6
 file:
 - statement:
     select_statement:
@@ -214,6 +214,35 @@ file:
       isolation_clause:
       - keyword: with
       - keyword: cs
+- statement_terminator: ;
+- statement:
+    select_statement:
+      select_clause:
+        keyword: select
+        select_clause_element:
+          numeric_literal: '0'
+          alias_expression:
+            alias_operator:
+              keyword: as
+            naked_identifier: test
+      from_clause:
+        keyword: from
+        from_expression:
+          from_expression_element:
+            table_expression:
+              table_reference:
+              - naked_identifier: sysibm
+              - dot: .
+              - naked_identifier: sysdummy1
+      isolation_clause:
+      - keyword: with
+      - keyword: cs
+      - lock_clause:
+        - keyword: use
+        - keyword: and
+        - keyword: keep
+        - keyword: share
+        - keyword: locks
 - statement_terminator: ;
 - statement:
     select_statement:

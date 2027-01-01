@@ -37,6 +37,10 @@ with cs;
 
 select 0 as test
 from sysibm.sysdummy1
+with cs use and keep share locks;
+
+select 0 as test
+from sysibm.sysdummy1
 with rs;
 
 select 0 as test

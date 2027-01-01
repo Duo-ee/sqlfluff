@@ -70,6 +70,12 @@ db2_dialect.replace(
         Ref("OverClauseSegment"),
         Ref("WithinGroupClauseSegment"),
     ),
+    LiteralGrammar=ansi_dialect.get_grammar("LiteralGrammar").copy(
+        insert=[
+            Ref("ParameterSegment"),
+            Ref("HostVariableSegment"),
+        ],
+    ),
     SelectClauseTerminatorGrammar=ansi_dialect.get_grammar(
         "SelectClauseTerminatorGrammar"
     ).copy(
@@ -223,6 +229,9 @@ db2_dialect.patch_lexer_matchers(
 
 db2_dialect.add(
     RightArrowSegment=StringParser("=>", SymbolSegment, type="right_arrow"),
+    # Distinct from ColonSegment so the global colon spacing rule does not
+    # collapse the space before a host variable.
+    HostColonSegment=StringParser(":", SymbolSegment, type="host_colon"),
     # Db2-specific trailing clauses for CREATE TABLE. These are only used by
     # TableEndClauseSegment and don't need dedicated segment types.
     CompressClauseGrammar=Sequence(
@@ -400,6 +409,25 @@ db2_dialect.add(
 )
 
 
+class HostVariableSegment(BaseSegment):
+    """An embedded SQL host variable, e.g. ``:hv`` or ``:hv:indicator``.
+
+    https://www.ibm.com/docs/en/db2/11.5?topic=variables-host
+    """
+
+    type = "host_variable"
+    match_grammar = Sequence(
+        Ref("HostColonSegment"),
+        Ref("NakedIdentifierSegment"),
+        Sequence(
+            Ref("HostColonSegment"),
+            Ref("NakedIdentifierSegment"),
+            optional=True,
+        ),
+        allow_gaps=False,
+    )
+
+
 class BareFunctionSegment(BaseSegment):
     """A function that can be called without parenthesis per ANSI specification.
 
@@ -538,7 +566,57 @@ class TableOrganizationClauseSegment(BaseSegment):
     match_grammar = Sequence(
         "ORGANIZE",
         "BY",
-        OneOf("ROW", "COLUMN"),
+        OneOf(
+            "COLUMN",
+            "ROW",
+            Sequence(
+                Sequence("ROW", "USING", optional=True),
+                OneOf(
+                    Sequence(
+                        Ref.keyword("DIMENSIONS", optional=True),
+                        Bracketed(
+                            Delimited(
+                                OneOf(
+                                    Ref("ColumnReferenceSegment"),
+                                    Bracketed(
+                                        Delimited(Ref("ColumnReferenceSegment")),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                    Sequence(
+                        "KEY",
+                        "SEQUENCE",
+                        Bracketed(
+                            Delimited(
+                                Sequence(
+                                    Ref("ColumnReferenceSegment"),
+                                    Sequence(
+                                        "STARTING",
+                                        Ref.keyword("FROM", optional=True),
+                                        Ref("LiteralGrammar"),
+                                        optional=True,
+                                    ),
+                                    Sequence(
+                                        "ENDING",
+                                        Ref.keyword("AT", optional=True),
+                                        Ref("LiteralGrammar"),
+                                        optional=True,
+                                    ),
+                                ),
+                            ),
+                        ),
+                        Sequence(
+                            OneOf("ALLOW", "DISALLOW"),
+                            "OVERFLOW",
+                            optional=True,
+                        ),
+                    ),
+                    Sequence("INSERT", "TIME"),
+                ),
+            ),
+        ),
     )
 
 
@@ -690,6 +768,14 @@ class TableEndClauseSegment(ansi.TableEndClauseSegment):
         Ref("CcsidClauseGrammar"),
         Ref("SecurityPolicyClauseGrammar"),
         Ref("TableOptionsClauseGrammar"),
+        Sequence("APPEND", OneOf("ON", "OFF")),
+        Sequence(
+            OneOf("VOLATILE", Sequence("NOT", "VOLATILE")),
+            "CARDINALITY",
+        ),
+        Sequence("LOCKSIZE", OneOf("ROW", "BLOCKINSERT", "TABLE")),
+        Sequence("PCTFREE", Ref("NumericLiteralSegment")),
+        OneOf("CYCLE", Sequence("NO", "CYCLE")),
     )
 
 
@@ -725,6 +811,84 @@ class TableConstraintSegment(ansi.TableConstraintSegment):
                 Bracketed(Ref("ExpressionSegment")),
             ),
         ),
+        Ref("ConstraintAlterationGrammar", optional=True),
+    )
+
+
+class ColumnConstraintSegment(ansi.ColumnConstraintSegment):
+    """A Db2 column option.
+
+    https://www.ibm.com/docs/en/db2/11.5?topic=statements-create-table
+    """
+
+    match_grammar = OneOf(
+        ansi.ColumnConstraintSegment.match_grammar,
+        Sequence(
+            "WITH",
+            "DEFAULT",
+            Ref("ExpressionSegment", optional=True),
+        ),
+        Sequence("NOT", "HIDDEN"),
+        Sequence("IMPLICITLY", "HIDDEN"),
+        "LOGGED",
+        Sequence("NOT", "LOGGED"),
+        "COMPACT",
+        Sequence("NOT", "COMPACT"),
+        Sequence("INLINE", "LENGTH", Ref("NumericLiteralSegment")),
+        Ref("ConstraintAlterationGrammar"),
+    )
+
+
+class CreateTableStatementSegment(ansi.CreateTableStatementSegment):
+    """A Db2 ``CREATE TABLE`` statement.
+
+    https://www.ibm.com/docs/en/db2/11.5?topic=statements-create-table
+    """
+
+    type = "create_table_statement"
+    match_grammar = Sequence(
+        "CREATE",
+        Ref("OrReplaceGrammar", optional=True),
+        Ref("TemporaryTransientGrammar", optional=True),
+        "TABLE",
+        Ref("IfNotExistsGrammar", optional=True),
+        Ref("TableReferenceSegment"),
+        OneOf(
+            Sequence(
+                Bracketed(
+                    Delimited(
+                        Sequence(
+                            "PERIOD",
+                            Ref.keyword("FOR", optional=True),
+                            Ref("PeriodDefinitionSegment"),
+                        ),
+                        Ref("TableConstraintSegment"),
+                        Ref("ColumnDefinitionSegment"),
+                    )
+                ),
+                Ref("CommentClauseSegment", optional=True),
+            ),
+            Sequence(
+                Bracketed(
+                    Delimited(Ref("ColumnReferenceSegment")),
+                    optional=True,
+                ),
+                "AS",
+                OptionallyBracketed(Ref("SelectableGrammar")),
+                Ref("CopyOptionsSegment", optional=True),
+                OneOf(
+                    Ref("WithDataClauseSegment"),
+                    Sequence("DEFINITION", "ONLY"),
+                    optional=True,
+                ),
+            ),
+            Sequence(
+                "LIKE",
+                Ref("TableReferenceSegment"),
+                Ref("CopyOptionsSegment", optional=True),
+            ),
+        ),
+        Ref("TableEndClauseSegment", optional=True),
     )
 
 
@@ -1279,10 +1443,9 @@ class IsolationClauseSegment(BaseSegment):
         "WITH",
         OneOf(
             Sequence(
-                OneOf("RR", "RS"),
+                OneOf("RR", "RS", "CS"),
                 Ref("LockClauseSegment", optional=True),
             ),
-            "CS",
             "UR",
         ),
     )
@@ -1896,6 +2059,33 @@ class StatementSegment(ansi.StatementSegment):
             Ref("CreateAliasStatementSegment"),
             Ref("DropAliasStatementSegment"),
         ]
+    )
+
+
+class TruncateStatementSegment(ansi.TruncateStatementSegment):
+    """A Db2 ``TRUNCATE`` statement.
+
+    https://www.ibm.com/docs/en/db2/11.5?topic=statements-truncate
+    """
+
+    type = "truncate_table"
+    match_grammar = Sequence(
+        "TRUNCATE",
+        Ref.keyword("TABLE", optional=True),
+        Indent,
+        Ref("TableReferenceSegment"),
+        Dedent,
+        OneOf(
+            Sequence("DROP", "STORAGE"),
+            Sequence("REUSE", "STORAGE"),
+            optional=True,
+        ),
+        OneOf(
+            Sequence("IGNORE", "DELETE", "TRIGGERS"),
+            Sequence("RESTRICT", "WHEN", "DELETE", "TRIGGERS"),
+            optional=True,
+        ),
+        Ref.keyword("IMMEDIATE", optional=True),
     )
 
 
