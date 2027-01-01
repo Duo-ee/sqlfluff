@@ -3,7 +3,7 @@
 # computed by SQLFluff when running the tests. Please run
 # `python test/generate_parse_fixture_yml.py`  to generate them after adding or
 # altering SQL files.
-_hash: 6fda6b7c5e5b1148e8f10df18802ebc12876c3e6ffe484b14fbcd444208a33ba
+_hash: 2b87891eb08b4a0a01f8ce6aa074e0ce5ec7ec43b4fb6b07f9b71f316c828059
 file:
 - statement:
     create_table_statement:
@@ -129,19 +129,15 @@ file:
           keyword: FROM
           from_expression:
             from_expression_element:
-              table_expression:
-                function:
-                  function_name:
-                    function_name_identifier: STREAM
-                  function_contents:
-                    bracketed:
-                      start_bracket: (
-                      expression:
-                        column_reference:
-                        - naked_identifier: live
-                        - dot: .
-                        - naked_identifier: customers_bronze
-                      end_bracket: )
+              keyword: STREAM
+              bracketed:
+                start_bracket: (
+                table_expression:
+                  table_reference:
+                  - naked_identifier: live
+                  - dot: .
+                  - naked_identifier: customers_bronze
+                end_bracket: )
 - statement_terminator: ;
 - statement:
     create_table_statement:
@@ -200,19 +196,15 @@ file:
           keyword: FROM
           from_expression:
             from_expression_element:
-              table_expression:
-                function:
-                  function_name:
-                    function_name_identifier: STREAM
-                  function_contents:
-                    bracketed:
-                      start_bracket: (
-                      expression:
-                        column_reference:
-                        - naked_identifier: live
-                        - dot: .
-                        - naked_identifier: customers_bronze
-                      end_bracket: )
+              keyword: STREAM
+              bracketed:
+                start_bracket: (
+                table_expression:
+                  table_reference:
+                  - naked_identifier: live
+                  - dot: .
+                  - naked_identifier: customers_bronze
+                end_bracket: )
 - statement_terminator: ;
 - statement:
     create_table_statement:
@@ -231,10 +223,9 @@ file:
           data_type:
             primitive_type:
               keyword: STRING
-          column_constraint_segment:
-            comment_clause:
-              keyword: COMMENT
-              quoted_literal: "'a'"
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'a'"
       - comma: ','
       - column_definition:
           column_reference:
@@ -242,10 +233,9 @@ file:
           data_type:
             primitive_type:
               keyword: INT
-          column_constraint_segment:
-            comment_clause:
-              keyword: COMMENT
-              quoted_literal: "'b'"
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'b'"
       - comma: ','
       - constraint_statement:
         - keyword: CONSTRAINT

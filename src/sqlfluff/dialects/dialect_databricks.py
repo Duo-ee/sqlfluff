@@ -231,6 +231,18 @@ databricks_dialect.add(
         Ref("NakedIdentifierSegment"),
         Ref("BackQuotedIdentifierSegment"),
     ),
+    # Delta Live Tables / Lakeflow CREATE TABLE and VIEW statements
+    OrRefreshGrammar=Sequence("OR", "REFRESH"),
+    # Databricks widgets
+    WidgetNameIdentifierSegment=RegexParser(
+        r"[A-Z][A-Z0-9_]*",
+        CodeSegment,
+        type="widget_name_identifier",
+    ),
+    WidgetDefaultGrammar=Sequence(
+        "DEFAULT",
+        Ref("QuotedLiteralSegment"),
+    ),
 )
 
 # Override SingleIdentifierGrammar to include parameterized segments
@@ -417,27 +429,72 @@ databricks_dialect.replace(
     FromClauseTerminatorGrammar=databricks_dialect.get_grammar(
         "FromClauseTerminatorGrammar"
     ).copy(insert=[Ref.keyword("KEYS")]),
-    # A Lakeflow pipeline may mark a streaming table PRIVATE, so that it is
-    # visible inside the pipeline but not published to the catalog:
-    #   CREATE [ OR REFRESH ] [ PRIVATE ] STREAMING TABLE table_name ...
-    # Materialized views already accept it; streaming tables are defined by
-    # the shared SparkSQL TableDefinitionSegment, so Databricks widens it here
-    # rather than adding Databricks-only syntax to SparkSQL.
+    # Databricks CREATE TABLE keeps SparkSQL's definition and adds the
+    # pipeline forms Spark SQL does not have:
+    #   CREATE [ OR REFRESH ] [ PRIVATE ] [ STREAMING ] [ LIVE ] TABLE ...
+    #   CONSTRAINT <name> EXPECT ( <condition> )
     #
     # PRIVATE is bound to STREAMING rather than inserted as a separate
     # optional keyword: STREAMING is itself optional, so an independent
     # PRIVATE would also accept `CREATE PRIVATE TABLE`, which is not valid.
     # https://docs.databricks.com/aws/en/ldp/developer/ldp-sql-ref-create-streaming-table
-    TableDefinitionSegment=sparksql_dialect.get_grammar("TableDefinitionSegment").copy(
-        insert=[
-            OneOf(
-                Sequence(Ref.keyword("PRIVATE"), Ref.keyword("STREAMING")),
-                Ref.keyword("STREAMING"),
-                optional=True,
-            )
-        ],
-        before=Ref.keyword("STREAMING", optional=True),
-        remove=[Ref.keyword("STREAMING", optional=True)],
+    TableDefinitionSegment=Sequence(
+        OneOf(Ref("OrReplaceGrammar"), Ref("OrRefreshGrammar"), optional=True),
+        Ref("TemporaryGrammar", optional=True),
+        Ref.keyword("EXTERNAL", optional=True),
+        OneOf(
+            Sequence(Ref.keyword("PRIVATE"), Ref.keyword("STREAMING")),
+            Ref.keyword("STREAMING"),
+            optional=True,
+        ),
+        Ref.keyword("LIVE", optional=True),
+        "TABLE",
+        Ref("IfNotExistsGrammar", optional=True),
+        OneOf(
+            Ref("FileReferenceSegment"),
+            Ref("TableReferenceSegment"),
+        ),
+        OneOf(
+            Bracketed(
+                Delimited(
+                    Sequence(
+                        OneOf(
+                            Ref("ColumnFieldDefinitionSegment"),
+                            Ref("TableConstraintSegment", optional=True),
+                        ),
+                        Ref("CommentGrammar", optional=True),
+                    ),
+                    Ref("ConstraintStatementSegment", optional=True),
+                ),
+            ),
+            Sequence(
+                "LIKE",
+                OneOf(
+                    Ref("FileReferenceSegment"),
+                    Ref("TableReferenceSegment"),
+                ),
+            ),
+            optional=True,
+        ),
+        Ref("UsingClauseSegment", optional=True),
+        AnySetOf(
+            Ref("RowFormatClauseSegment"),
+            Ref("StoredAsGrammar"),
+            Ref("CommentGrammar"),
+            Ref("OptionsGrammar"),
+            Ref("PartitionSpecGrammar"),
+            Ref("BucketSpecGrammar"),
+            Ref("LocationGrammar"),
+            Ref("CommentGrammar"),
+            Ref("TablePropertiesGrammar"),
+            Ref("TableClusterByClauseSegment"),
+            optional=True,
+        ),
+        Sequence(
+            Ref.keyword("AS", optional=True),
+            OptionallyBracketed(Ref("SelectableGrammar")),
+            optional=True,
+        ),
     ),
     # `ANALYZE TABLE ... COMPUTE DELTA STATISTICS`
     # https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-aux-analyze-table
@@ -3789,6 +3846,9 @@ class StatementSegment(sparksql.StatementSegment):
                 Ref("ApplyChangesIntoStatementSegment"),
                 Ref("CreateFlowStatementSegment"),
                 Ref("CreateMaterializedViewStatementSegment"),
+                Ref("ConstraintStatementSegment"),
+                Ref("CreateWidgetStatementSegment"),
+                Ref("RemoveWidgetStatementSegment"),
             ],
         )
         .copy(
@@ -4508,6 +4568,68 @@ class CDCSpecificationSegment(BaseSegment):
             ),
             optional=True,
         ),
+    )
+
+
+class ConstraintStatementSegment(BaseSegment):
+    """A `CONSTRAINT` statement to define data quality on data contents.
+
+    https://docs.databricks.com/workflows/delta-live-tables/delta-live-tables-expectations.html#manage-data-quality-with-delta-live-tables
+    """
+
+    type = "constraint_statement"
+
+    match_grammar: Matchable = Sequence(
+        "CONSTRAINT",
+        Ref("ObjectReferenceSegment"),
+        "EXPECT",
+        Bracketed(Ref("ExpressionSegment")),
+        Sequence("ON", "VIOLATION", optional=True),
+        OneOf(
+            Sequence("FAIL", "UPDATE"),
+            Sequence("DROP", "ROW"),
+            optional=True,
+        ),
+    )
+
+
+class CreateWidgetStatementSegment(BaseSegment):
+    """A `CREATE WIDGET` STATEMENT.
+
+    https://docs.databricks.com/notebooks/widgets.html#databricks-widget-api
+    """
+
+    type = "create_widget_statement"
+
+    match_grammar = Sequence(
+        "CREATE",
+        "WIDGET",
+        OneOf(
+            Sequence(
+                "DROPDOWN",
+                Ref("WidgetNameIdentifierSegment"),
+                Ref("WidgetDefaultGrammar"),
+                Sequence("CHOICES", Ref("SelectStatementSegment")),
+            ),
+            Sequence(
+                "TEXT", Ref("WidgetNameIdentifierSegment"), Ref("WidgetDefaultGrammar")
+            ),
+        ),
+    )
+
+
+class RemoveWidgetStatementSegment(BaseSegment):
+    """A `REMOVE WIDGET` STATEMENT.
+
+    https://docs.databricks.com/notebooks/widgets.html#databricks-widget-api
+    """
+
+    type = "remove_widget_statement"
+
+    match_grammar = Sequence(
+        "REMOVE",
+        "WIDGET",
+        Ref("WidgetNameIdentifierSegment"),
     )
 
 

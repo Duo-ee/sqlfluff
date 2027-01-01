@@ -3,7 +3,7 @@
 # computed by SQLFluff when running the tests. Please run
 # `python test/generate_parse_fixture_yml.py`  to generate them after adding or
 # altering SQL files.
-_hash: 555cf4e02736d842de63f822a3855bd54d969e2fb17a88186d4b53e039aa3241
+_hash: 516867f33c408bf0586c8d2b5e87ec0a5ef50597a60d02c4245e73f89050ea30
 file:
 - statement:
     create_view_statement:
@@ -58,19 +58,15 @@ file:
           keyword: FROM
           from_expression:
             from_expression_element:
-              table_expression:
-                function:
-                  function_name:
-                    function_name_identifier: stream
-                  function_contents:
-                    bracketed:
-                      start_bracket: (
-                      expression:
-                        column_reference:
-                        - naked_identifier: live
-                        - dot: .
-                        - naked_identifier: customers_bronze
-                      end_bracket: )
+              keyword: stream
+              bracketed:
+                start_bracket: (
+                table_expression:
+                  table_reference:
+                  - naked_identifier: live
+                  - dot: .
+                  - naked_identifier: customers_bronze
+                end_bracket: )
 - statement_terminator: ;
 - statement:
     create_view_statement:
@@ -84,13 +80,15 @@ file:
       - start_bracket: (
       - column_reference:
           naked_identifier: a
-      - keyword: COMMENT
-      - quoted_literal: "'a'"
+      - comment_clause:
+          keyword: COMMENT
+          quoted_literal: "'a'"
       - comma: ','
       - column_reference:
           naked_identifier: b
-      - keyword: COMMENT
-      - quoted_literal: "'b'"
+      - comment_clause:
+          keyword: COMMENT
+          quoted_literal: "'b'"
       - comma: ','
       - constraint_statement:
         - keyword: CONSTRAINT
@@ -144,7 +142,7 @@ file:
                 - naked_identifier: taxi_raw
 - statement_terminator: ;
 - statement:
-    create_view_statement:
+    create_materialized_view_statement:
     - keyword: CREATE
     - keyword: OR
     - keyword: REFRESH
@@ -164,7 +162,7 @@ file:
               naked_identifier: ID
 - statement_terminator: ;
 - statement:
-    create_view_statement:
+    create_materialized_view_statement:
     - keyword: CREATE
     - keyword: OR
     - keyword: REFRESH
@@ -174,24 +172,29 @@ file:
         naked_identifier: dlt_view
     - bracketed:
       - start_bracket: (
-      - column_reference:
-          naked_identifier: a
-      - data_type:
-          primitive_type:
-            keyword: STRING
-      - keyword: COMMENT
-      - quoted_literal: "'a'"
+      - column_definition:
+          column_reference:
+            naked_identifier: a
+          data_type:
+            primitive_type:
+              keyword: STRING
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'a'"
       - comma: ','
-      - column_reference:
-          naked_identifier: b
-      - data_type:
-          primitive_type:
-            keyword: TIMESTAMP
-      - keyword: COMMENT
-      - quoted_literal: "'b'"
+      - column_definition:
+          column_reference:
+            naked_identifier: b
+          data_type:
+            primitive_type:
+              keyword: TIMESTAMP
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'b'"
       - end_bracket: )
-    - keyword: COMMENT
-    - quoted_literal: "'DLT materialized view'"
+    - comment_clause:
+        keyword: COMMENT
+        quoted_literal: "'DLT materialized view'"
     - keyword: AS
     - select_statement:
         select_clause:
@@ -214,7 +217,7 @@ file:
                 - naked_identifier: dlt_bronze
 - statement_terminator: ;
 - statement:
-    create_view_statement:
+    create_materialized_view_statement:
     - keyword: CREATE
     - keyword: OR
     - keyword: REFRESH
@@ -224,29 +227,35 @@ file:
         naked_identifier: my_dlt_mat_view
     - bracketed:
       - start_bracket: (
-      - column_reference:
-          naked_identifier: col1
-      - data_type:
-          primitive_type:
-            keyword: STRING
-      - keyword: COMMENT
-      - quoted_literal: "'Dummy column 1'"
+      - column_definition:
+          column_reference:
+            naked_identifier: col1
+          data_type:
+            primitive_type:
+              keyword: STRING
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'Dummy column 1'"
       - comma: ','
-      - column_reference:
-          naked_identifier: col2
-      - data_type:
-          primitive_type:
-            keyword: BIGINT
-      - keyword: COMMENT
-      - quoted_literal: "'Dummy column 2'"
+      - column_definition:
+          column_reference:
+            naked_identifier: col2
+          data_type:
+            primitive_type:
+              keyword: BIGINT
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'Dummy column 2'"
       - comma: ','
-      - column_reference:
-          naked_identifier: col3
-      - data_type:
-          primitive_type:
-            keyword: BOOLEAN
-      - keyword: COMMENT
-      - quoted_literal: "'Dummy column 3'"
+      - column_definition:
+          column_reference:
+            naked_identifier: col3
+          data_type:
+            primitive_type:
+              keyword: BOOLEAN
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'Dummy column 3'"
       - end_bracket: )
     - keyword: PARTITIONED
     - keyword: BY
@@ -255,8 +264,9 @@ file:
         column_reference:
           naked_identifier: col1
         end_bracket: )
-    - keyword: COMMENT
-    - quoted_literal: "'Example simplified materialized view with dummy fields.'"
+    - comment_clause:
+        keyword: COMMENT
+        quoted_literal: "'Example simplified materialized view with dummy fields.'"
     - keyword: TBLPROPERTIES
     - bracketed:
         start_bracket: (
@@ -290,7 +300,7 @@ file:
                   naked_identifier: my_source_table
 - statement_terminator: ;
 - statement:
-    create_view_statement:
+    create_materialized_view_statement:
     - keyword: CREATE
     - keyword: OR
     - keyword: REFRESH
@@ -300,29 +310,35 @@ file:
         naked_identifier: my_dlt_mat_view
     - bracketed:
       - start_bracket: (
-      - column_reference:
-          naked_identifier: col1
-      - data_type:
-          primitive_type:
-            keyword: STRING
-      - keyword: COMMENT
-      - quoted_literal: "'Dummy column 1'"
+      - column_definition:
+          column_reference:
+            naked_identifier: col1
+          data_type:
+            primitive_type:
+              keyword: STRING
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'Dummy column 1'"
       - comma: ','
-      - column_reference:
-          naked_identifier: col2
-      - data_type:
-          primitive_type:
-            keyword: BIGINT
-      - keyword: COMMENT
-      - quoted_literal: "'Dummy column 2'"
+      - column_definition:
+          column_reference:
+            naked_identifier: col2
+          data_type:
+            primitive_type:
+              keyword: BIGINT
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'Dummy column 2'"
       - comma: ','
-      - column_reference:
-          naked_identifier: col3
-      - data_type:
-          primitive_type:
-            keyword: BOOLEAN
-      - keyword: COMMENT
-      - quoted_literal: "'Dummy column 3'"
+      - column_definition:
+          column_reference:
+            naked_identifier: col3
+          data_type:
+            primitive_type:
+              keyword: BOOLEAN
+          column_properties_segment:
+            keyword: COMMENT
+            quoted_literal: "'Dummy column 3'"
       - end_bracket: )
     - table_cluster_by_clause:
       - keyword: CLUSTER
@@ -332,8 +348,9 @@ file:
           column_reference:
             naked_identifier: col1
           end_bracket: )
-    - keyword: COMMENT
-    - quoted_literal: "'Example simplified materialized view with dummy fields.'"
+    - comment_clause:
+        keyword: COMMENT
+        quoted_literal: "'Example simplified materialized view with dummy fields.'"
     - keyword: TBLPROPERTIES
     - bracketed:
         start_bracket: (
