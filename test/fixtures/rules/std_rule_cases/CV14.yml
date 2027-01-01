@@ -1,0 +1,410 @@
+rule: CV14
+
+# CV14 is disabled by default. Cases that exercise the rule enable it here
+# unless they override configs.
+configs:
+  rules:
+    convention.ddl_comments:
+      force_enable: true
+
+test_disabled_by_default:
+  pass_str: CREATE TABLE t (id INT);
+  configs:
+    rules:
+      convention.ddl_comments:
+        force_enable: false
+
+test_pass_ansi_inline_comments:
+  pass_str: |
+    CREATE TABLE employees (
+        employee_id INT COMMENT 'Unique identifier',
+        first_name VARCHAR(50) COMMENT 'First name'
+    ) COMMENT 'Employee table';
+
+test_fail_ansi_missing_comments:
+  fail_str: |
+    CREATE TABLE employees (
+        employee_id INT,
+        first_name VARCHAR(50)
+    );
+
+test_fail_ansi_missing_column_comment:
+  fail_str: |
+    CREATE TABLE employees (
+        employee_id INT COMMENT 'Unique identifier',
+        first_name VARCHAR(50)
+    ) COMMENT 'Employee table';
+
+test_fail_empty_comment:
+  fail_str: |
+    CREATE TABLE employees (
+        employee_id INT COMMENT ''
+    ) COMMENT 'Employee table';
+
+test_pass_mysql_issue_example:
+  pass_str: |
+    CREATE TABLE employees (
+        employee_id INT AUTO_INCREMENT PRIMARY KEY COMMENT 'Unique identifier for each employee',
+        first_name VARCHAR(50) NOT NULL COMMENT 'First name of the employee',
+        last_name VARCHAR(50) NOT NULL COMMENT 'Last name of the employee',
+        hire_date DATE NOT NULL COMMENT 'The date the employee was hired',
+        salary DECIMAL(10, 2) NOT NULL COMMENT 'Salary of the employee'
+    ) COMMENT = 'Employee table containing basic employee details';
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_mysql_missing_table_comment:
+  fail_str: |
+    CREATE TABLE employees (
+        employee_id INT COMMENT 'Unique identifier'
+    );
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_mysql_add_and_modify_column:
+  pass_str: |
+    ALTER TABLE employees
+    ADD COLUMN department_id INT COMMENT 'Department id';
+
+    ALTER TABLE employees
+    MODIFY COLUMN salary DECIMAL(12, 2) COMMENT 'Updated salary';
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_mysql_add_column_without_comment:
+  fail_str: |
+    ALTER TABLE employees
+    ADD COLUMN department_id INT;
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_mysql_modify_column_without_comment:
+  fail_str: |
+    ALTER TABLE employees
+    MODIFY COLUMN salary DECIMAL(12, 2);
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_postgres_comment_on_same_file:
+  pass_str: |
+    CREATE TABLE employees (
+        employee_id SERIAL PRIMARY KEY,
+        first_name VARCHAR(50) NOT NULL
+    );
+
+    COMMENT ON COLUMN employees.employee_id IS 'Unique identifier for each employee';
+    COMMENT ON COLUMN employees.first_name IS 'First name of the employee';
+    COMMENT ON TABLE employees IS 'Employee table containing basic employee details';
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_postgres_create_table_without_comment_on:
+  fail_str: |
+    CREATE TABLE employees (
+        employee_id SERIAL PRIMARY KEY,
+        first_name VARCHAR(50) NOT NULL
+    );
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_postgres_add_column_with_comment_on:
+  pass_str: |
+    ALTER TABLE employees
+    ADD COLUMN department_id INT;
+
+    COMMENT ON COLUMN employees.department_id IS 'Department id';
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_postgres_add_column_without_comment_on:
+  fail_str: |
+    ALTER TABLE employees
+    ADD COLUMN department_id INT;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_postgres_alter_column_type_with_comment_on:
+  pass_str: |
+    ALTER TABLE employees
+    ALTER COLUMN salary TYPE NUMERIC(12, 2);
+
+    COMMENT ON COLUMN employees.salary IS 'Updated salary with larger range';
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_postgres_comment_on_null:
+  fail_str: |
+    CREATE TABLE employees (
+        employee_id INT
+    );
+
+    COMMENT ON COLUMN employees.employee_id IS NULL;
+    COMMENT ON TABLE employees IS NULL;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_postgres_quoted_identifiers:
+  pass_str: |
+    CREATE TABLE "Emp" (
+        "Id" INT
+    );
+    COMMENT ON COLUMN "Emp"."Id" IS 'Identifier';
+    COMMENT ON TABLE "Emp" IS 'Employees';
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_snowflake_comment_equals:
+  pass_str: |
+    CREATE TABLE employees (
+        id INT COMMENT 'Identifier'
+    ) COMMENT = 'Employee table';
+  configs:
+    core:
+      dialect: snowflake
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_snowflake_add_column_with_comment:
+  pass_str: |
+    ALTER TABLE employees ADD COLUMN department_id INT COMMENT 'Department id';
+  configs:
+    core:
+      dialect: snowflake
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_snowflake_add_column_without_comment:
+  fail_str: |
+    ALTER TABLE employees ADD COLUMN department_id INT;
+  configs:
+    core:
+      dialect: snowflake
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_snowflake_comment_on:
+  pass_str: |
+    CREATE TABLE employees (
+        id INT
+    );
+    COMMENT ON COLUMN employees.id IS 'Identifier';
+    COMMENT ON TABLE employees IS 'Employee table';
+  configs:
+    core:
+      dialect: snowflake
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_bigquery_options_description:
+  pass_str: |
+    CREATE TABLE employees (
+        id INT64 OPTIONS(description='Identifier')
+    ) OPTIONS(description='Employee table');
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_bigquery_missing_description:
+  fail_str: |
+    CREATE TABLE employees (
+        id INT64
+    );
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_databricks_inline_comment:
+  pass_str: |
+    CREATE TABLE employees (
+        id INT COMMENT 'Identifier'
+    ) COMMENT 'Employee table';
+  configs:
+    core:
+      dialect: databricks
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_create_table_as_with_table_comment:
+  pass_str: |
+    CREATE TABLE employees_copy AS
+    SELECT * FROM employees;
+    COMMENT ON TABLE employees_copy IS 'Copy of employees';
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_create_table_as_without_table_comment:
+  fail_str: |
+    CREATE TABLE employees_copy AS
+    SELECT * FROM employees;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_unrelated_select:
+  pass_str: SELECT 1;
+
+test_pass_oracle_add_column_with_comment_on:
+  pass_str: |
+    ALTER TABLE employees ADD department_id INT;
+    COMMENT ON COLUMN employees.department_id IS 'Department id';
+  configs:
+    core:
+      dialect: oracle
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_postgres_drop_column:
+  pass_str: |
+    ALTER TABLE employees DROP COLUMN department_id;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_postgres_alter_column_set_default:
+  pass_str: |
+    ALTER TABLE employees ALTER COLUMN salary SET DEFAULT 0;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_snowflake_modify_column_without_comment:
+  fail_str: |
+    ALTER TABLE employees MODIFY COLUMN salary NUMBER;
+  configs:
+    core:
+      dialect: snowflake
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_bigquery_options_without_description:
+  fail_str: |
+    CREATE TABLE employees (
+        id INT64 OPTIONS(foo='bar')
+    ) OPTIONS(foo='bar');
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_fail_whitespace_only_comment:
+  fail_str: |
+    CREATE TABLE employees (
+        employee_id INT COMMENT '   '
+    ) COMMENT 'Employee table';
+
+test_pass_mysql_change_column_with_comment:
+  pass_str: |
+    ALTER TABLE employees
+    CHANGE COLUMN salary salary DECIMAL(12, 2) COMMENT 'Updated salary';
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_create_table_like_with_comment:
+  pass_str: |
+    CREATE TABLE employees_copy LIKE employees COMMENT = 'Copy of employees';
+  configs:
+    core:
+      dialect: mysql
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_postgres_add_constraint:
+  pass_str: |
+    ALTER TABLE employees ADD CONSTRAINT pk PRIMARY KEY (employee_id);
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
+
+test_pass_comment_on_view_ignored:
+  pass_str: |
+    COMMENT ON VIEW employees_view IS 'A view';
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      convention.ddl_comments:
+        force_enable: true
