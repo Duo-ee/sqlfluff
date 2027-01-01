@@ -167,6 +167,65 @@ test_fail_postgres_function_name_in_drop:
     core:
       dialect: postgres
 
+test_fail_override_words_upper_while_others_lower:
+  fail_str: SELECT count(a), max(b), my_func(c) FROM t
+  fix_str: SELECT COUNT(a), MAX(b), my_func(c) FROM t
+  configs:
+    rules:
+      capitalisation.functions:
+        extended_capitalisation_policy: lower
+        override_words: count,max,min,avg,sum
+        override_capitalisation_policy: upper
+
+test_pass_override_words_upper_while_others_lower:
+  pass_str: SELECT COUNT(a), MAX(b), my_func(c) FROM t
+  configs:
+    rules:
+      capitalisation.functions:
+        extended_capitalisation_policy: lower
+        override_words: count,max,min,avg,sum
+        override_capitalisation_policy: upper
+
+test_fail_override_words_leaves_other_functions_to_main_policy:
+  fail_str: SELECT COUNT(a), MY_FUNC(b) FROM t
+  fix_str: SELECT COUNT(a), my_func(b) FROM t
+  configs:
+    rules:
+      capitalisation.functions:
+        extended_capitalisation_policy: lower
+        override_words: count
+        override_capitalisation_policy: upper
+
+test_fail_override_bare_function:
+  fail_str: SELECT current_timestamp, my_func(a) FROM t
+  fix_str: SELECT CURRENT_TIMESTAMP, my_func(a) FROM t
+  configs:
+    rules:
+      capitalisation.functions:
+        extended_capitalisation_policy: lower
+        override_words: current_timestamp
+        override_capitalisation_policy: upper
+
+test_pass_ignore_words_takes_precedence_over_override_words:
+  pass_str: SELECT count(a), my_func(b) FROM t
+  configs:
+    rules:
+      capitalisation.functions:
+        extended_capitalisation_policy: lower
+        ignore_words: count
+        override_words: count
+        override_capitalisation_policy: upper
+
+test_fail_override_words_do_not_drive_consistent_policy:
+  fail_str: SELECT COUNT(a), MAX(b), my_func(c), MY_OTHER(d) FROM t
+  fix_str: SELECT COUNT(a), MAX(b), my_func(c), my_other(d) FROM t
+  configs:
+    rules:
+      capitalisation.functions:
+        extended_capitalisation_policy: consistent
+        override_words: count,max
+        override_capitalisation_policy: upper
+
 test_fail_db2_special_registers:
   # A DB2 special register like CURRENT CLIENT_ACCTNG is a bare function made of
   # keywords, which CP01 checks. CP03 leaves it to CP01 instead of crashing.

@@ -280,7 +280,26 @@ class Rule_CP01(BaseRule):
         if not any(is_capitalizable(character) for character in check_raw):
             return LintResult(memory=memory)
 
-        refuted_cases = memory.get("refuted_cases", set())
+        # CP03 can force a different policy for a named subset of functions,
+        # e.g. COUNT upper while every other function is lower. Those names
+        # are checked on their own and must not influence a "consistent"
+        # policy for the rest of the file.
+        override_words_list = self.override_words_list
+        override_policy = str(
+            getattr(self, "override_capitalisation_policy", None) or ""
+        )
+        using_override = bool(
+            override_words_list
+            and override_policy
+            and override_policy != "None"
+            and check_raw.lower() in override_words_list
+        )
+        if using_override:
+            cap_policy = override_policy
+
+        # Copy when overriding so in-place updates cannot leak into the
+        # consistency memory used by the other function names.
+        refuted_cases = set() if using_override else memory.get("refuted_cases", set())
 
         # Which cases are definitely inconsistent with the segment?
         first_letter_is_lowercase = False
@@ -306,8 +325,10 @@ class Rule_CP01(BaseRule):
             if check_raw != _to_capitalised(check_raw):
                 refuted_cases.update(["capitalise"])
 
-        # Update the memory
-        memory["refuted_cases"] = refuted_cases
+        # Update the memory. Override names are excluded so they cannot
+        # change the inferred case of the remaining functions.
+        if not using_override:
+            memory["refuted_cases"] = refuted_cases
 
         self.logger.debug(f"Refuted cases after segment '{check_raw}': {refuted_cases}")
 

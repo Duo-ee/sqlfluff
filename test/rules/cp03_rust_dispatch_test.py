@@ -103,6 +103,27 @@ def test__cp03_dispatch__engages_rust_only_when_enabled():
 
 
 @pytest.mark.skipif(not _HAS_RUST_PARSER, reason="Rust parser not available")
+def test__cp03_dispatch__override_words_falls_back_to_python():
+    """override_words isn't implemented natively -> Python fallback, no call."""
+    cfg = FluffConfig.from_string(
+        "[sqlfluff]\ndialect=ansi\nrules=CP03\nuse_rust_parser=True\n"
+        "use_rust_rules=True\n"
+        "[sqlfluff:rules:capitalisation.functions]\n"
+        "extended_capitalisation_policy=lower\n"
+        "override_words=sum\n"
+        "override_capitalisation_policy=upper\n"
+    )
+    with mock.patch(
+        "sqlfluffrs.cp03_violations", wraps=sqlfluffrs.cp03_violations
+    ) as spy:
+        result = Linter(config=cfg).lint_string(
+            "select sum(a), max(b) from t", fix=True
+        )
+    assert not spy.called, "override_words should fall back to the Python rule"
+    assert result.fix_string()[0] == "select SUM(a), max(b) from t"
+
+
+@pytest.mark.skipif(not _HAS_RUST_PARSER, reason="Rust parser not available")
 def test__cp03_dispatch__regex_ignore_falls_back_to_python():
     """ignore_words_regex isn't implemented natively -> Python fallback, no call."""
     cfg = FluffConfig.from_string(
