@@ -30,7 +30,7 @@ from sqlfluff.core.config.file import (
 )
 from sqlfluff.core.errors import SQLFluffUserError
 from sqlfluff.core.helpers.dict import nested_combine
-from sqlfluff.core.helpers.file import iter_intermediate_paths
+from sqlfluff.core.helpers.file import iter_intermediate_paths, resolve_symlink_path
 from sqlfluff.core.types import ConfigMappingType
 
 # Instantiate the config logger
@@ -304,6 +304,9 @@ def load_config_up_to_path(
     parent_config_stack = []
     config_stack = []
     if not ignore_local_config:
+        # Follow a symlink to a SQL file so config is loaded from the
+        # project that owns the target, not from the directory of the link.
+        path = resolve_symlink_path(path)
         # Finding all paths between here and the home
         # directory. We could start at the root of the filesystem,
         # but depending on the user's setup, this might result in

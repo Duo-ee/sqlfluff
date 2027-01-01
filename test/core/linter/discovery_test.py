@@ -57,6 +57,18 @@ def test__linter__path_from_paths__file():
     assert normalise_paths(paths) == {"test.fixtures.linter.indentation_errors.sql"}
 
 
+def test__linter__path_from_paths__sql_file_symlink(tmp_path):
+    """A symlink to a .sql file is treated as that SQL file."""
+    target = tmp_path / "real.sql"
+    target.write_text("SELECT 1\n")
+    link = tmp_path / "alias.sql"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks are not available")
+    assert paths_from_path(str(link)) == [os.path.normpath(str(link))]
+
+
 def test__linter__path_from_paths__not_exist():
     """Test that the right errors are raise when a file doesn't exist."""
     with pytest.raises(SQLFluffUserError):

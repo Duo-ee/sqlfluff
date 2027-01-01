@@ -1,6 +1,7 @@
 """Tests covering the LintedFile class and it's methods."""
 
 import logging
+import os
 from unittest import mock
 
 import pytest
@@ -353,6 +354,25 @@ def test_safe_create_replace_file_cleans_up_on_failure(failure, tmp_path):
     # The original file is untouched and no temp file was left behind.
     assert p.read_text() == "original"
     assert [entry.name for entry in tmp_path.iterdir()] == ["test.sql"]
+
+
+def test__linted_file__fix_preserves_sql_symlink(tmp_path):
+    """Fixing a SQL symlink updates the target and leaves the link in place."""
+    target = tmp_path / "real.sql"
+    target.write_text("SELECT 1")
+    link = tmp_path / "link.sql"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks are not available")
+
+    config = FluffConfig(overrides={"dialect": "ansi", "rules": "LT12"})
+    result = Linter(config=config).lint_paths((str(link),), fix=True)
+    result.persist_changes(formatter=None)
+
+    assert os.path.islink(link)
+    assert target.read_text() == "SELECT 1\n"
+    assert link.read_text() == "SELECT 1\n"
 
 
 def test_safe_create_replace_file_cleans_up_on_encoding_error(tmp_path):

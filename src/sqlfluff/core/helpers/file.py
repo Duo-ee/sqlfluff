@@ -33,6 +33,18 @@ def get_encoding(fname: str, config_encoding: str = "autodetect") -> str:
     return detected_encoding
 
 
+def resolve_symlink_path(path: str) -> str:
+    """Return the target path when ``path`` is a symlink, otherwise ``path``.
+
+    Config lookup and file writes should follow a symlink to a SQL file so
+    that the project's config is found and ``fix`` updates the target rather
+    than replacing the link.
+    """
+    if os.path.islink(path):
+        return os.path.realpath(path)
+    return path
+
+
 def iter_intermediate_paths(inner_path: Path, outer_path: Path) -> Iterator[Path]:
     """Iterate paths between two given paths.
 

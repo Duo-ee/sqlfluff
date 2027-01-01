@@ -31,7 +31,7 @@ from sqlfluff.core.errors import (
     _SQLRuleError,
 )
 from sqlfluff.core.formatter import FormatterInterface
-from sqlfluff.core.helpers.file import get_encoding
+from sqlfluff.core.helpers.file import get_encoding, resolve_symlink_path
 from sqlfluff.core.helpers.string import curtail_string
 from sqlfluff.core.linter.common import (
     ParsedString,
@@ -481,6 +481,9 @@ class Linter:
         """
         cwd = os.getcwd()
         home = os.path.abspath(os.path.expanduser("~"))
+        # Use the target of a SQL file symlink so two links in one folder
+        # that point at different projects do not share the wrong config.
+        fname = resolve_symlink_path(fname)
         if root_config._ignore_local_config:
             shared = self._dir_configs.get("")
             if (

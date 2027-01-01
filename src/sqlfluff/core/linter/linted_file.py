@@ -23,6 +23,7 @@ from sqlfluff.core.errors import (
     SQLTemplaterError,
 )
 from sqlfluff.core.formatter import FormatterInterface
+from sqlfluff.core.helpers.file import resolve_symlink_path
 from sqlfluff.core.linter.patch import (
     FixPatch,
     generate_source_patches,
@@ -594,9 +595,16 @@ class LintedFile:
                 if suffix:
                     root, ext = os.path.splitext(fname)
                     fname = root + suffix + ext
-                self._safe_create_replace_file(
-                    self.path, fname, write_buff, self.encoding
-                )
+                    self._safe_create_replace_file(
+                        self.path, fname, write_buff, self.encoding
+                    )
+                else:
+                    # Write through a symlink so the link stays in place and
+                    # the target file is the one that gets fixed.
+                    target = resolve_symlink_path(self.path)
+                    self._safe_create_replace_file(
+                        target, target, write_buff, self.encoding
+                    )
                 result_label = "FIXED"
             else:  # pragma: no cover
                 result_label = "FAIL"

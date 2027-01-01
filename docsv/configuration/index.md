@@ -14,6 +14,13 @@ For file based configuration *SQLFluff* will look for the following files in ord
 - `.sqlfluff`
 - `pyproject.toml`
 
+These config files may themselves be symbolic links. SQLFluff follows the
+link and reads the target file. The same is true of a SQL file given on
+the command line: config is loaded from the directory of the target, and
+`sqlfluff fix` updates that target while leaving the symlink in place.
+This works on Linux and WSL when the process can read the link. A Windows
+process cannot follow a symlink that lives only in the WSL filesystem.
+
 Within these files, the first four will be read like a [cfg file](https://docs.python.org/3/library/configparser.html), and *SQLFluff* will look for sections which start with `sqlfluff`, and where subsections are delimited by a colon. For example the *jinjacontext* section will be indicated in the section started with `[sqlfluff:jinjacontext]`.
 
 For example, a snippet from a `.sqlfluff` file (as well as any of the supported cfg file types):
