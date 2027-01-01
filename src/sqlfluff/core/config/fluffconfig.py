@@ -7,7 +7,7 @@ from collections.abc import Iterable
 from copy import copy, deepcopy
 from functools import cache
 from itertools import chain
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Optional, cast
 
 import pluggy
 
@@ -168,6 +168,17 @@ class FluffConfig:
         self._plugin_manager = plugin_manager or get_plugin_manager()
 
         defaults = nested_combine(*self._plugin_manager.hook.load_default_config())
+        # Default layout types are shared across dialects, so a type that only
+        # some dialects define is still allowed when it comes from defaults.
+        default_layout = defaults.get("layout", {})
+        default_layout_types = (
+            default_layout.get("type", {}) if isinstance(default_layout, dict) else {}
+        )
+        self._default_layout_types = (
+            frozenset(default_layout_types)
+            if isinstance(default_layout_types, dict)
+            else frozenset()
+        )
         # If any existing configs are provided. Validate them:
         if configs:
             validate_config_dict(configs, "<provided configs>")
@@ -192,6 +203,7 @@ class FluffConfig:
         _dialect = self._configs["core"]["dialect"]
         assert _dialect is None or isinstance(_dialect, str)
         self._initialise_dialect(_dialect, require_dialect)
+        self._validate_layout_types()
 
         self._configs["core"]["templater_obj"] = self.get_templater()
 
@@ -240,6 +252,42 @@ class FluffConfig:
                 "command. Available dialects:\n"
                 f"{', '.join([d.label for d in dialect_readout()])}"
             )
+
+    def _validate_layout_types(self) -> None:
+        """Reject layout types that cannot apply to the selected dialect.
+
+        Default layout types are left alone: they are shared across dialects
+        and simply have no effect when the dialect does not define them.
+        User-supplied types that the dialect cannot produce are an error,
+        because they otherwise fail silently.
+        """
+        dialect_obj = self._configs["core"].get("dialect_obj")
+        if dialect_obj is None:
+            return
+        dialect_obj = cast("Dialect", dialect_obj)
+
+        layout_types = self.get_section(["layout", "type"])
+        if not layout_types or not isinstance(layout_types, dict):
+            return
+
+        valid_types = dialect_obj.layout_types() | self._default_layout_types
+        unknown = sorted(
+            layout_type
+            for layout_type in layout_types
+            if layout_type not in valid_types
+        )
+        if not unknown:
+            return
+
+        dialect = self._configs["core"].get("dialect")
+        listed = ", ".join(repr(layout_type) for layout_type in unknown)
+        noun = "type" if len(unknown) == 1 else "types"
+        raise SQLFluffUserError(
+            f"Layout config {noun} {listed} {'is' if len(unknown) == 1 else 'are'} "
+            f"not defined for dialect {dialect!r}. "
+            "See https://docs.sqlfluff.com/en/stable/perma/layout.html"
+            "#configuring-layout for more details."
+        )
 
     def _verify_rust_config(self) -> None:
         """Reject a contradictory Rust parser/rules configuration.
@@ -879,3 +927,5 @@ class FluffConfig:
         self._handle_comma_separated_values()
         # Re-validate: inline config may have changed the rust parser/rules keys.
         self._verify_rust_config()
+        # Inline directives may also have changed dialect or layout types.
+        self._validate_layout_types()

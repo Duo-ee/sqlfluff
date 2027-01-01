@@ -378,6 +378,128 @@ def test__config__validate_configs_inline_layout(raw_sql):
         cfg.process_raw_file_for_config(raw_sql, "test.sql")
 
 
+def test__config__unknown_layout_type_raises():
+    """Unknown layout types should error instead of being ignored."""
+    with pytest.raises(SQLFluffUserError) as excinfo:
+        FluffConfig.from_string(
+            "[sqlfluff]\n"
+            "dialect = sqlite\n"
+            "\n"
+            "[sqlfluff:layout:type:not_a_real_layout_type]\n"
+            "keyword_line_position = alone\n"
+        )
+    assert "not_a_real_layout_type" in str(excinfo.value)
+    assert "sqlite" in str(excinfo.value)
+
+
+def test__config__dialect_layout_type_must_exist_in_dialect():
+    """A layout type from another dialect should error for the selected one."""
+    with pytest.raises(SQLFluffUserError) as excinfo:
+        FluffConfig.from_string(
+            "[sqlfluff]\n"
+            "dialect = ansi\n"
+            "\n"
+            "[sqlfluff:layout:type:select_variable_assignment]\n"
+            "spacing_within = touch\n"
+        )
+    assert "select_variable_assignment" in str(excinfo.value)
+    assert "ansi" in str(excinfo.value)
+
+    # The same type is valid for T-SQL.
+    cfg = FluffConfig.from_string(
+        "[sqlfluff]\n"
+        "dialect = tsql\n"
+        "\n"
+        "[sqlfluff:layout:type:select_variable_assignment]\n"
+        "spacing_within = touch\n"
+    )
+    assert cfg.get_section(["layout", "type", "select_variable_assignment"]) == {
+        "spacing_within": "touch"
+    }
+
+
+def test__dialect__layout_types_include_common_segment_types():
+    """Dialect layout types should include parse-tree and lexer types."""
+    dialect = dialect_selector("ansi")
+    ansi_types = dialect.layout_types()
+    assert "comma" in ansi_types
+    assert "set_clause_list" in ansi_types
+    assert "placeholder" in ansi_types
+    # Cached on the dialect instance.
+    assert dialect.layout_types() is ansi_types
+
+
+def test__config__known_layout_type_is_accepted():
+    """A layout type defined by the dialect should still load."""
+    cfg = FluffConfig.from_string(
+        "[sqlfluff]\n"
+        "dialect = sqlite\n"
+        "\n"
+        "[sqlfluff:layout:type:set_clause_list]\n"
+        "keyword_line_position = alone\n"
+    )
+    assert (
+        cfg.get_section(["layout", "type", "set_clause_list"])["keyword_line_position"]
+        == "alone"
+    )
+
+
+def test__config__default_layout_types_are_accepted_for_every_dialect():
+    """Shared default layout types should not fail dialect-specific checks."""
+    cfg = FluffConfig(overrides={"dialect": "soql"})
+    assert "pipe_operator" in cfg.get_section(["layout", "type"])
+
+
+def test__config__layout_type_check_skipped_without_dialect():
+    """Layout type checks need a dialect, so configs without one still load."""
+    cfg = FluffConfig(
+        configs={
+            "layout": {"type": {"not_a_real_layout_type": {"spacing_before": "touch"}}}
+        },
+        require_dialect=False,
+    )
+    assert cfg.get("dialect") is None
+    assert "not_a_real_layout_type" in cfg.get_section(["layout", "type"])
+
+
+def test__config__multiple_unknown_layout_types_raise():
+    """Every unknown layout type should be named in the error."""
+    with pytest.raises(SQLFluffUserError) as excinfo:
+        FluffConfig.from_string(
+            "[sqlfluff]\n"
+            "dialect = ansi\n"
+            "\n"
+            "[sqlfluff:layout:type:not_a_real_layout_type]\n"
+            "spacing_before = touch\n"
+            "\n"
+            "[sqlfluff:layout:type:also_not_real]\n"
+            "spacing_after = touch\n"
+        )
+    message = str(excinfo.value)
+    assert "also_not_real" in message
+    assert "not_a_real_layout_type" in message
+    assert "types" in message
+
+
+def test__config__layout_type_check_ignores_non_mapping_layout():
+    """A malformed layout type section is left to the earlier structural checks."""
+    cfg = FluffConfig(overrides={"dialect": "ansi"})
+    cfg._configs["layout"]["type"] = "not-a-section"
+    cfg._validate_layout_types()
+
+
+def test__config__inline_unknown_layout_type_raises():
+    """Inline layout config should reject types the dialect does not define."""
+    cfg = FluffConfig(overrides={"dialect": "ansi"})
+    with pytest.raises(SQLFluffUserError) as excinfo:
+        cfg.process_raw_file_for_config(
+            "-- sqlfluff:layout:type:not_a_real_layout_type:spacing_before:touch\n"
+            "SELECT 1\n",
+            "test.sql",
+        )
+    assert "not_a_real_layout_type" in str(excinfo.value)
+
+
 def test__config__warn_unknown_rule():
     """Test warnings when rules are unknown."""
     lntr = Linter(config=FluffConfig(config_c))
