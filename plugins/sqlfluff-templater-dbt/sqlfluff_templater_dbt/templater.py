@@ -294,6 +294,7 @@ class DbtTemplater(JinjaTemplater):
             ),
             user_config,
         )
+        self._apply_configured_dbt_flags()
         _dbt_config = DbtRuntimeConfig.from_args(
             DbtConfigArgs(
                 project_dir=self.project_dir,
@@ -467,6 +468,44 @@ class DbtTemplater(JinjaTemplater):
         )
 
         return cli_vars if cli_vars else {}
+
+    def _get_dbt_flags(self) -> dict[str, Any]:
+        """Return dbt flags configured for the templater.
+
+        Values come from ``[sqlfluff:templater:dbt:flags]``. Keys are applied
+        as dbt flag names, so ``full_refresh = true`` sets ``flags.FULL_REFRESH``.
+        """
+        flags_config = self.sqlfluff_config.get_section(
+            (self.templater_selector, self.name, "flags")
+        )
+        if not flags_config:
+            return {}
+        if not isinstance(flags_config, dict):
+            raise SQLFluffUserError(
+                "dbt templater flags must be a mapping, for example "
+                "`[sqlfluff:templater:dbt:flags]`."
+            )
+        return flags_config
+
+    def _apply_configured_dbt_flags(self) -> None:
+        """Copy configured flags onto dbt's global flags object.
+
+        dbt exposes CLI flags such as ``FULL_REFRESH`` to Jinja, but
+        ``flags.set_from_args()`` only copies attributes present on the
+        args object. Apply SQLFluff config after that so models using
+        ``{% if flags.FULL_REFRESH %}`` can be linted in either branch.
+        """
+        configured = self._get_dbt_flags()
+        if not configured:
+            return
+
+        from dbt import flags as dbt_flags
+
+        target = dbt_flags.get_flags() if hasattr(dbt_flags, "get_flags") else dbt_flags
+        for key, value in configured.items():
+            flag_name = str(key)
+            object.__setattr__(target, flag_name.upper(), value)
+            object.__setattr__(target, flag_name.lower(), value)
 
     def _get_dbt_skip_compilation_error(self) -> bool:
         return self.sqlfluff_config.get(
