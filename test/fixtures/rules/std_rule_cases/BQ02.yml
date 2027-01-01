@@ -1,0 +1,139 @@
+rule: BQ02
+
+test_pass_default_config_is_noop:
+  pass_str: |
+    SELECT
+        WITH(foo AS 1 + 2, bar) AS first_value,
+        WITH(foo AS 1 + 2, foo * 2) AS second_value;
+  configs:
+    core:
+      dialect: bigquery
+
+test_fail_true_expression_final:
+  fail_str: |
+    SELECT WITH(a AS 1, a + 1) AS x;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true
+
+test_pass_true_variable_final:
+  pass_str: |
+    SELECT WITH(a AS 1, a) AS x;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true
+
+test_fail_true_qualified_final_reference:
+  fail_str: |
+    SELECT WITH(a AS 1, t.a) AS x
+    FROM t;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true
+
+test_fail_true_unassigned_final_reference:
+  fail_str: |
+    SELECT WITH(a AS 1, missing_name) AS x;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true
+
+test_pass_true_quoted_variable_final:
+  pass_str: |
+    SELECT WITH(`a` AS 1, a) AS x;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true
+
+test_pass_true_nested_with_expressions:
+  pass_str: |
+    SELECT WITH(a AS WITH(b AS 1, b), a) AS x;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true
+
+test_fail_false_variable_final:
+  fail_str: |
+    SELECT WITH(foo AS 1 + 2, bar AS foo * 2, bar) AS baz;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: false
+
+test_pass_false_expression_final:
+  pass_str: |
+    SELECT WITH(foo AS 1 + 2, foo * 2) AS baz;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: false
+
+test_pass_consistent_matching_styles:
+  pass_str: |
+    SELECT
+        WITH(foo AS 1 + 2, bar AS foo * 2, bar) AS first_value,
+        WITH(foo AS 3 + 4, bar AS foo * 2, bar) AS second_value;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: consistent
+
+test_fail_consistent_mixed_styles:
+  fail_str: |
+    SELECT
+        WITH(foo AS 1 + 2, bar AS foo * 2, bar) AS first_value,
+        WITH(foo AS 1 + 2, foo * 2) AS second_value;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: consistent
+
+test_pass_cte_is_not_a_with_expression:
+  pass_str: |
+    WITH a AS (
+        SELECT 1 AS x
+    )
+    SELECT *
+    FROM a;
+  configs:
+    core:
+      dialect: bigquery
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true
+
+test_pass_other_dialect:
+  pass_str: |
+    WITH t AS (SELECT 1 AS x) SELECT * FROM t;
+  configs:
+    core:
+      dialect: postgres
+    rules:
+      bigquery.use_final_variable:
+        use_final_variable: true

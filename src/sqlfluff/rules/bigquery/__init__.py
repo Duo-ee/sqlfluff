@@ -22,6 +22,23 @@ def get_configs_info() -> dict[str, ConfigInfo]:
                 "Defaults to ``False``."
             ),
         },
+        "use_final_variable": {
+            "validation": ["off", True, False, "consistent"],
+            "definition": (
+                "Whether BigQuery ``WITH`` expressions should end with a final "
+                "variable. ``True`` requires a final variable, ``False`` forbids "
+                "one, and ``consistent`` follows the first ``WITH`` expression "
+                "in the file. Defaults to ``off``."
+            ),
+        },
+        "prevent_ambiguous_variable_names": {
+            "validation": [True, False],
+            "definition": (
+                "If ``True``, flag BigQuery ``WITH`` expression variables that "
+                "are assigned twice or that reuse a column name referenced in "
+                "the same statement. Defaults to ``False``."
+            ),
+        },
     }
 
 
@@ -33,5 +50,7 @@ def get_rules() -> list[type[BaseRule]]:
     when rules aren't used.
     """
     from sqlfluff.rules.bigquery.BQ01 import Rule_BQ01
+    from sqlfluff.rules.bigquery.BQ02 import Rule_BQ02
+    from sqlfluff.rules.bigquery.BQ03 import Rule_BQ03
 
-    return [Rule_BQ01]
+    return [Rule_BQ01, Rule_BQ02, Rule_BQ03]
