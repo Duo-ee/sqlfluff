@@ -3188,6 +3188,28 @@ test_fail_from_values_bracketed_rows_over_indented:
         (2, 'something')
     );
 
+test_pass_issue_9055_from_values:
+  pass_str: |
+    SELECT *
+    FROM (
+        VALUES
+        ('v1', 'v2')
+    ) AS x (c1, c2);
+
+test_fail_issue_9055_from_values:
+  fail_str: |
+    SELECT *
+    FROM (
+        VALUES
+            ('v1', 'v2')
+    ) AS x (c1, c2);
+  fix_str: |
+    SELECT *
+    FROM (
+        VALUES
+        ('v1', 'v2')
+    ) AS x (c1, c2);
+
 test_pass_ansi_values_rows_indented:
   # VALUES rows nest one level under the VALUES keyword, like any clause.
   pass_str: |
