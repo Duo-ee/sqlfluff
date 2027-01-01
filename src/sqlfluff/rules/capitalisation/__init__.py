@@ -34,6 +34,29 @@ def get_configs_info() -> dict[str, ConfigInfo]:
                 "case is found, it will default to upper."
             ),
         },
+        "override_words": {
+            "definition": (
+                "Comma separated list of function names that should follow "
+                "``override_capitalisation_policy`` instead of "
+                "``extended_capitalisation_policy``. Matching is case-insensitive. "
+                "Words also listed in ``ignore_words`` are still ignored."
+            ),
+        },
+        "override_capitalisation_policy": {
+            "validation": [
+                "upper",
+                "lower",
+                "pascal",
+                "capitalise",
+                "snake",
+                "camel",
+            ],
+            "definition": (
+                "The capitalisation policy applied to names listed in "
+                "``override_words``. Defaults to ``upper``. Has no effect unless "
+                "``override_words`` is set."
+            ),
+        },
     }
 
 

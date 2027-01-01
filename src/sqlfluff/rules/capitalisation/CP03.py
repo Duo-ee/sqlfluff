@@ -49,6 +49,16 @@ class Rule_CP03(Rule_CP01):
             sum(b) AS bb
         FROM foo
 
+    To keep most functions lower case while forcing a named subset to upper
+    case, set ``override_words``:
+
+    .. code-block:: cfg
+
+        [sqlfluff:rules:capitalisation.functions]
+        extended_capitalisation_policy = lower
+        override_words = count,max,min,avg,sum
+        override_capitalisation_policy = upper
+
     """
 
     name = "capitalisation.functions"
@@ -65,6 +75,8 @@ class Rule_CP03(Rule_CP01):
         "extended_capitalisation_policy",
         "ignore_words",
         "ignore_words_regex",
+        "override_words",
+        "override_capitalisation_policy",
     ]
     _description_elem = "Function names"
 
@@ -87,6 +99,9 @@ class Rule_CP03(Rule_CP01):
         if self.name != "capitalisation.functions":
             return None  # pragma: no cover
         if getattr(self, "ignore_words_regex", None):
+            return None
+        override_words = str(getattr(self, "override_words", None))
+        if override_words and override_words != "None":
             return None
         policy = str(getattr(self, "extended_capitalisation_policy"))
         return self._eval_rust_capitalisation_edits(

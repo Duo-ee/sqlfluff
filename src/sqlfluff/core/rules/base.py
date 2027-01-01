@@ -469,6 +469,18 @@ class BaseRule(metaclass=RuleMetaclass):
             return self.split_comma_separated_string(ignore_words_config.lower())
         return []
 
+    @functools.cached_property
+    def override_words_list(self) -> list[str]:
+        """Words that should follow ``override_capitalisation_policy``.
+
+        Cached so that it's only evaluated on the first pass. Rules without
+        that option get an empty list.
+        """
+        override_words_config = str(getattr(self, "override_words", None))
+        if override_words_config and override_words_config != "None":
+            return self.split_comma_separated_string(override_words_config.lower())
+        return []
+
     def __init__(self, code: str, description: str, **kwargs: Any) -> None:
         self.description = description
         self.code = code
