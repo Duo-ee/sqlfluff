@@ -5,7 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from sqlfluff.core.helpers.file import get_encoding, iter_intermediate_paths
+from sqlfluff.core.helpers.file import (
+    get_encoding,
+    iter_intermediate_paths,
+    resolve_symlink_path,
+)
 
 
 @pytest.mark.parametrize(
@@ -170,3 +174,16 @@ def test__config__iter_config_paths_exc_unix():
     # NOTE: `/def` doesn't exist, so we'll use it's parent instead because `.is_dir()`
     # will return false. This should still test the "zero path length" handling routine.
     assert list(cfg_paths) == [Path("/"), Path("/abc")]
+
+
+def test__helpers__resolve_symlink_path(tmp_path):
+    """A symlink resolves to its target; a regular path is unchanged."""
+    target = tmp_path / "real.sql"
+    target.write_text("SELECT 1\n")
+    link = tmp_path / "link.sql"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks are not available")
+    assert resolve_symlink_path(str(link)) == str(target.resolve())
+    assert resolve_symlink_path(str(target)) == str(target)

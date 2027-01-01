@@ -47,6 +47,41 @@ def mock_xdg_home(monkeypatch):
     )
 
 
+def test__config__symlinked_sqlfluff_is_loaded(tmp_path):
+    """A `.sqlfluff` that is a symlink is read like a regular config file."""
+    real_dir = tmp_path / "real"
+    work_dir = tmp_path / "work"
+    real_dir.mkdir()
+    work_dir.mkdir()
+    (real_dir / "sqlfluff-config").write_text("[sqlfluff]\ndialect = postgres\n")
+    try:
+        (work_dir / ".sqlfluff").symlink_to(real_dir / "sqlfluff-config")
+    except OSError:
+        pytest.skip("symlinks are not available")
+    (work_dir / "q.sql").write_text("SELECT 1\n")
+
+    cfg = FluffConfig.from_path(str(work_dir / "q.sql"), require_dialect=True)
+    assert cfg.get("dialect") == "postgres"
+
+
+def test__config__sql_file_symlink_uses_target_directory_config(tmp_path):
+    """Linting a SQL symlink loads config from the target file's directory."""
+    target_dir = tmp_path / "target"
+    link_dir = tmp_path / "link"
+    target_dir.mkdir()
+    link_dir.mkdir()
+    (target_dir / ".sqlfluff").write_text("[sqlfluff]\ndialect = postgres\n")
+    (target_dir / "q.sql").write_text("SELECT 1\n")
+    link = link_dir / "q.sql"
+    try:
+        link.symlink_to(target_dir / "q.sql")
+    except OSError:
+        pytest.skip("symlinks are not available")
+
+    cfg = FluffConfig.from_path(str(link), require_dialect=True)
+    assert cfg.get("dialect") == "postgres"
+
+
 def test__config__load_file_dir():
     """Test loading config from a directory path."""
     cfg = load_config_at_path(
