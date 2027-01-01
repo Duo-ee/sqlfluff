@@ -996,24 +996,11 @@ sparksql_dialect.add(
             type="signed_quoted_literal",
         ),
     ),
-    # Delta Live Tables CREATE TABLE and VIEW statements
-    OrRefreshGrammar=Sequence("OR", "REFRESH"),
-    # Databricks widget
-    WidgetNameIdentifierSegment=RegexParser(
-        r"[A-Z][A-Z0-9_]*",
-        CodeSegment,
-        type="widget_name_identifier",
-    ),
-    WidgetDefaultGrammar=Sequence(
-        "DEFAULT",
-        Ref("QuotedLiteralSegment"),
-    ),
     TableDefinitionSegment=Sequence(
-        OneOf(Ref("OrReplaceGrammar"), Ref("OrRefreshGrammar"), optional=True),
+        Ref("OrReplaceGrammar", optional=True),
         Ref("TemporaryGrammar", optional=True),
         Ref.keyword("EXTERNAL", optional=True),
         Ref.keyword("STREAMING", optional=True),
-        Ref.keyword("LIVE", optional=True),
         "TABLE",
         Ref("IfNotExistsGrammar", optional=True),
         OneOf(
@@ -1031,7 +1018,6 @@ sparksql_dialect.add(
                         ),
                         Ref("CommentGrammar", optional=True),
                     ),
-                    Ref("ConstraintStatementSegment", optional=True),
                 ),
             ),
             # Like Syntax
@@ -1911,10 +1897,9 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
 
     match_grammar = Sequence(
         "CREATE",
-        OneOf(Ref("OrReplaceGrammar"), Ref("OrRefreshGrammar"), optional=True),
+        Ref("OrReplaceGrammar", optional=True),
         Ref("TemporaryGrammar", optional=True),
         Ref.keyword("STREAMING", optional=True),
-        Ref.keyword("LIVE", optional=True),
         Ref.keyword("MATERIALIZED", optional=True),
         "VIEW",
         Ref("IfNotExistsGrammar", optional=True),
@@ -1928,7 +1913,6 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
                         Ref("DatatypeSegment", optional=True),
                         Ref("CommentGrammar", optional=True),
                     ),
-                    Ref("ConstraintStatementSegment", optional=True),
                 ),
             ),
             optional=True,
@@ -1948,31 +1932,6 @@ class CreateViewStatementSegment(ansi.CreateViewStatementSegment):
     )
 
 
-class CreateWidgetStatementSegment(BaseSegment):
-    """A `CREATE WIDGET` STATEMENT.
-
-    https://docs.databricks.com/notebooks/widgets.html#databricks-widget-api
-    """
-
-    type = "create_widget_statement"
-
-    match_grammar = Sequence(
-        "CREATE",
-        "WIDGET",
-        OneOf(
-            Sequence(
-                "DROPDOWN",
-                Ref("WidgetNameIdentifierSegment"),
-                Ref("WidgetDefaultGrammar"),
-                Sequence("CHOICES", Ref("SelectStatementSegment")),
-            ),
-            Sequence(
-                "TEXT", Ref("WidgetNameIdentifierSegment"), Ref("WidgetDefaultGrammar")
-            ),
-        ),
-    )
-
-
 class ReplaceTableStatementSegment(BaseSegment):
     """A `REPLACE TABLE` statement using the iceberg table format.
 
@@ -1981,21 +1940,6 @@ class ReplaceTableStatementSegment(BaseSegment):
 
     type = "replace_table_statement"
     match_grammar = Sequence("REPLACE", Ref("TableDefinitionSegment"))
-
-
-class RemoveWidgetStatementSegment(BaseSegment):
-    """A `REMOVE WIDGET` STATEMENT.
-
-    https://docs.databricks.com/notebooks/widgets.html#databricks-widget-api
-    """
-
-    type = "remove_widget_statement"
-
-    match_grammar = Sequence(
-        "REMOVE",
-        "WIDGET",
-        Ref("WidgetNameIdentifierSegment"),
-    )
 
 
 class DropDatabaseStatementSegment(ansi.DropDatabaseStatementSegment):
@@ -3295,11 +3239,6 @@ class StatementSegment(ansi.StatementSegment):
             Ref("ConvertToDeltaStatementSegment"),
             Ref("ExecuteImmediateStatementSegment"),
             Ref("RestoreTableStatementSegment"),
-            # Databricks - Delta Live Tables
-            Ref("ConstraintStatementSegment"),
-            # Databricks - widgets
-            Ref("CreateWidgetStatementSegment"),
-            Ref("RemoveWidgetStatementSegment"),
             Ref("ReplaceTableStatementSegment"),
             Ref("SetVariableStatementSegment"),
         ],
@@ -3965,28 +3904,6 @@ class RestoreTableStatementSegment(BaseSegment):
         OneOf(
             Ref("TimestampAsOfGrammar"),
             Ref("VersionAsOfGrammar"),
-        ),
-    )
-
-
-class ConstraintStatementSegment(BaseSegment):
-    """A `CONSTRAINT` statement to define data quality on data contents.
-
-    https://docs.databricks.com/workflows/delta-live-tables/delta-live-tables-expectations.html#manage-data-quality-with-delta-live-tables
-    """
-
-    type = "constraint_statement"
-
-    match_grammar: Matchable = Sequence(
-        "CONSTRAINT",
-        Ref("ObjectReferenceSegment"),
-        "EXPECT",
-        Bracketed(Ref("ExpressionSegment")),
-        Sequence("ON", "VIOLATION", optional=True),
-        OneOf(
-            Sequence("FAIL", "UPDATE"),
-            Sequence("DROP", "ROW"),
-            optional=True,
         ),
     )
 

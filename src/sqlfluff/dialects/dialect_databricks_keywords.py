@@ -124,4 +124,19 @@ UNRESERVED_KEYWORDS = [
     "WEEKS",
     "YAML",
     "ZORDER",
+    # Delta Live Tables / Lakeflow
+    "CHANGES",
+    "DELETES",
+    "EXPECT",
+    "FAIL",
+    "LIVE",
+    "SCD",
+    "TRACK",
+    "UPDATES",
+    "VIOLATION",
+    # Notebook widgets
+    "WIDGET",
+    "DROPDOWN",
+    "CHOICES",
+    "REMOVE",
 ]
